@@ -91,7 +91,8 @@ async function handle(e, op, input) {
   if (!existsSync(exe)) throw Error('Install Mihomo in ~/.config/sleekagent/bin first.')
   let cfg
   try {
-    cfg = config(input, privateData, input.relay !== true)
+    const local=pilot?{mode:'agent'}:{mode:input.mode,domains:input.domains}
+    cfg=config(local.mode==='agent'&&!pilot?input:{...input,services:['openai']},privateData,input.relay!==true,local)
   } catch {
     throw Error('Profile does not support the selected protocol.')
   }

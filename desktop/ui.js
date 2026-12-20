@@ -3,6 +3,10 @@ const services = ['anthropic', 'openai']
 let running = false,
   pilot = false
 const input = () => ({
+  mode: el('mode').value,
+  domains: el('domains')
+    .value.trim()
+    .split(/[\s,]+/),
   services: services.filter((id) => el(id).checked),
   protocol: el('protocol').value,
   relay: el('relay').checked,
@@ -11,6 +15,7 @@ const input = () => ({
 async function share(copy = false) {
   el('qr').hidden = true
   el('share').disabled = true
+  if (pilot || input().mode !== 'agent') return
   if (!input().services.length) {
     el('help').textContent = 'Select an API to create a rule link.'
     return
@@ -23,9 +28,15 @@ async function share(copy = false) {
   el('help').textContent = t.help
 }
 function mode() {
+  const choice = el('mode').value
+  el('routing').hidden = pilot
+  el('services').hidden = pilot || choice !== 'agent'
+  el('domainLabel').hidden = choice !== 'custom'
+  document.querySelector('aside').hidden = pilot || choice !== 'agent'
+  document.querySelector('main').classList.toggle('wide', pilot || choice !== 'agent')
   if (pilot) {
     el('hint').textContent =
-      'Local test only. The relay accepts the synthetic health check. Other destinations are blocked.'
+      'Local pilot · manage routing and exits in your dashboard. Only synthetic test destinations are reachable.'
     el('copy').hidden = true
     el('start').textContent = running ? 'Disconnect' : 'Connect to local pilot'
     return
@@ -34,6 +45,14 @@ function mode() {
   el('hint').textContent = manual
     ? 'HTTP_PROXY and HTTPS_PROXY use http://127.0.0.1:17890. SOCKS clients use socks5h://127.0.0.1:17890. Only selected hosts take the gateway.'
     : 'Automatic routing uses the system TUN interface. OS permissions required. Other destinations go direct.'
+  if (choice === 'full')
+    el('hint').textContent = manual
+      ? 'All traffic sent to this relay uses the gateway. Other apps remain direct.'
+      : 'All traffic captured by the system tunnel will use your gateway. Experimental. DNS and IPv6 coverage are unverified.'
+  if (choice === 'custom')
+    el('hint').textContent =
+      'Only the exact hosts entered above use the gateway. Separate hosts with commas or spaces.' +
+      (manual ? ' Set your agent proxy to http://127.0.0.1:17890.' : '')
   el('copy').hidden = !manual
   el('start').textContent = running ? 'Disconnect' : manual ? 'Start local relay' : 'Start routing'
 }
@@ -92,6 +111,7 @@ document.onclick = async (e) => {
         el(item).disabled = false
       el('name').textContent = result
       mode()
+      await share()
     }
     if (id === 'copy') el('copy').textContent = 'Address copied'
     if (id === 'routes' && result) {

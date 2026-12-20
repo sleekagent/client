@@ -1,12 +1,14 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'"><title>Sleek Agent</title><link rel="stylesheet" href="style.css"><body>
 <header><b><i>↗</i> Sleek Agent</b><small>DESKTOP BETA</small></header>
-<main><section><small>01 &nbsp; / &nbsp; THIS COMPUTER</small><h1>Route your AI tools.</h1>
+<main><section><small>01 &nbsp; / &nbsp; THIS COMPUTER</small><h1>Choose your connection.</h1>
 <p id="status" role="status">Disconnected</p>
 <fieldset><details><summary>Sign in to local pilot</summary><p>Use the two-minute code from Pair desktop in your local account. Never paste your account key.</p>
 <div class="row"><input id="pairCode" aria-label="Pairing code" type="password" autocomplete="off" maxlength="24" placeholder="Desktop code"><button id="pair">Pair</button></div></details><div class="row"><strong>Private gateway</strong><button id="choose">Import gateway</button></div><p id="name">Select an AmneziaWG .conf or gateway JSON file.</p>
 <label>Protocol<select id="protocol"><option value="amneziawg">AmneziaWG</option><option value="vless">VLESS over TLS</option><option value="auto">Automatic fallback</option></select></label>
-<hr><div class="row"><strong>Selected services</strong><button id="routes">Import choices</button></div>
-<label>Anthropic API<input type="checkbox" checked id="anthropic"></label><label>OpenAI API<input type="checkbox" checked id="openai"></label>
+<hr><div id="routing"><label>Route<select id="mode"><option value="agent">AI services only</option><option value="full">All traffic</option><option value="custom">Advanced · custom domains</option></select></label>
+<label hidden id="domainLabel">Exact hosts<textarea id="domains" placeholder="api.openai.com, api.anthropic.com" spellcheck="false"></textarea></label></div>
+<div id="services"><div class="row"><strong>Selected services</strong><button id="routes">Import choices</button></div>
+<label>Anthropic API<input type="checkbox" checked id="anthropic"></label><label>OpenAI API<input type="checkbox" checked id="openai"></label></div>
 <hr><label>Manual HTTP / SOCKS relay<input id="relay" type="checkbox"></label></fieldset>
 <p id="hint">Automatic routing uses the system TUN interface. OS permissions required. Other destinations go direct.</p>
 <button hidden id="copy">Copy proxy address</button><button id="start">Start routing</button>

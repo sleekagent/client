@@ -72,3 +72,9 @@ Use the local Token Saver preview for short diagnostic excerpts or pipe text int
 ## Local pilot pairing
 
 For the optional local developer sandbox, choose Pair desktop in the local site's account overview. Paste the single-use two-minute code in Sign in to local pilot and select Connect to local pilot. The app exchanges the code on 127.0.0.1:8787, keeps credentials out of the renderer and verifies the tunnel through a private synthetic health endpoint. Only run with the trusted local sandbox on your own computer. The test profile rejects other relay traffic and never enables system TUN. It does not provide internet access. A repeated pairing replaces the prior credential. Importing a normal gateway exits pilot mode.
+
+### Choosing a route
+
+The desktop defaults to AI services only. Choose All traffic to send everything captured by the experimental TUN to your own gateway. In manual relay mode only applications configured to use the proxy are covered. No system-wide kill switch, DNS or IPv6 guarantees. Advanced accepts up to 50 exact domain names. Imported service files and QR links cannot enable broader routing.
+
+Preview with `node sleek.mjs routes --full` or `node sleek.mjs routes --domains=api.openai.com,api.anthropic.com`. The same explicit flags apply to check, start and router export. Local pilot pairing overrides private gateway choices and restricts the relay to the test gateway. Dashboard modes simulate routing independently of system traffic.

@@ -14,12 +14,30 @@ export function select(input) {
   return [...new Set(services)]
 }
 
-export function config(profile, privateProfile, tun = true) {
+export function routing(services, { mode = 'agent', domains = [] } = {}) {
+  if (mode === 'full') return ['MATCH,Agent']
+  if (mode === 'agent') return [...services.map((s) => 'DOMAIN,' + hosts[s] + ',Agent'), 'MATCH,DIRECT']
+  if (mode !== 'custom' || !Array.isArray(domains) || !domains.length || domains.length > 50)
+    throw Error('Choose up to 50 custom hosts.')
+  const names = domains.map((host) => {
+    if (
+      typeof host !== 'string' ||
+      host.length > 253 ||
+      !host.includes('.') ||
+      !host.split('.').every((s) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(s)) ||
+      !/[a-z]/i.test(host.split('.').at(-1))
+    )
+      throw Error('Enter exact domain names.')
+    return host.toLowerCase()
+  })
+  return [...new Set(names.map((s) => 'DOMAIN,' + s + ',Agent')), 'MATCH,DIRECT']
+}
+export function config(profile, privateProfile, tun = true, localOptions = {}) {
   const services = select(profile)
   return {
     mode: 'rule',
     'log-level': 'warning',
-    ...(tun ? {} : {'mixed-port': 17890}),
+    ...(tun ? {} : { 'mixed-port': 17890 }),
     'allow-lan': false,
     'bind-address': '127.0.0.1',
     ...upstream(profile.protocol, privateProfile),
@@ -35,6 +53,6 @@ export function config(profile, privateProfile, tun = true) {
           },
         }
       : {}),
-    rules: [...services.map((s) => 'DOMAIN,' + hosts[s] + ',Agent'), 'MATCH,DIRECT'],
+    rules: routing(services, localOptions),
   }
 }

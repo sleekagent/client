@@ -4,7 +4,7 @@ import { statSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
-import { select, config, hosts } from './config.mjs'
+import { select, config, routing } from './config.mjs'
 
 import {compact,launchPlan} from './tools.mjs'
 import {connect} from 'node:net'
@@ -35,7 +35,10 @@ async function main() {
     return
   }
   const tun = !args.includes('--relay')
-  const files = args.filter((a) => a !== '--tun' && a !== '--relay')
+  const modes=args.filter(a=>a==='--full'||a.startsWith('--domains='))
+  if(modes.length>1)throw Error('Choose one routing mode.')
+  const local=modes[0]==='--full'?{mode:'full'}:modes.length?{mode:'custom',domains:modes[0].slice(10).split(',')}:{mode:'agent'}
+  const files = args.filter((a) => a !== '--tun' && a !== '--relay'&&!modes.includes(a))
   if (command === 'router') {
     if (tun || files.length !== 2 || args.includes('--tun'))
       throw new Error('Usage: sleek router profile.json output.yaml --relay')
@@ -44,19 +47,18 @@ async function main() {
   }
   const profile = files.length
     ? JSON.parse(readFileSync(files[0], 'utf8'))
-    : { services: Object.keys(hosts) }
+    : { services: ['anthropic','openai'] }
   const services = select(profile)
   const protocol = profile.protocol ?? 'amneziawg'
   if (!['amneziawg', 'auto', 'vless'].includes(protocol)) throw new Error('Unknown protocol')
-  for (const name of services) console.log(hosts[name] + ' → ' + protocol)
-  console.log('Other destinations → direct')
+  for(const rule of routing(services,local)) console.log(rule.replace(/,Agent$/, ' → '+protocol))
   if (command === 'routes') return
   const secret = process.env.SLEEK_GATEWAYS
   if (!secret) throw new Error('Set SLEEK_GATEWAYS to your private gateway file.')
   const stat = statSync(secret)
   if (!stat.isFile() || stat.size > 65536 || (process.platform !== 'win32' && stat.mode & 0o077))
     throw new Error('Use a private file readable only by you (chmod 600).')
-  const options = config(profile, readGateways(readFileSync(secret, 'utf8')), tun)
+  const options = config(profile, readGateways(readFileSync(secret, 'utf8')), tun,local)
   if (command === 'router') {
     writeFileSync(files[1], JSON.stringify(options), {flag:'wx', mode:0o600})
     console.log('Private router config written. Keep this file secret.')
