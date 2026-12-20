@@ -39,9 +39,10 @@ async function handle(e, op, input) {
     const plan = launchPlan(input.app, input.relay, {})
     return clipboard.writeText('sleek launch ' + (input.relay ? '--relay ' : '') + plan.command)
   }
-  if (op === 'filter') {
+  if (op === 'filter' || op === 'copy-log') {
     if (typeof input !== 'string' || input.length > 150000)
       throw Error('Paste up to 150,000 characters.')
+    if (op === 'copy-log') return clipboard.writeText(input)
     const text = compact(input)
     return { text, saved: Buffer.byteLength(input) - Buffer.byteLength(text) }
   }
@@ -91,8 +92,13 @@ async function handle(e, op, input) {
   if (!existsSync(exe)) throw Error('Install Mihomo in ~/.config/sleekagent/bin first.')
   let cfg
   try {
-    const local=pilot?{mode:'agent'}:{mode:input.mode,domains:input.domains}
-    cfg=config(local.mode==='agent'&&!pilot?input:{...input,services:['openai']},privateData,input.relay!==true,local)
+    const local = pilot ? { mode: 'agent' } : { mode: input.mode, domains: input.domains }
+    cfg = config(
+      local.mode === 'agent' && !pilot ? input : { ...input, services: ['openai'] },
+      privateData,
+      input.relay !== true,
+      local,
+    )
   } catch {
     throw Error('Profile does not support the selected protocol.')
   }

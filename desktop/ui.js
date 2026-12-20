@@ -1,5 +1,6 @@
 const el = (id) => document.getElementById(id)
 const services = ['anthropic', 'openai']
+let ready = false
 let running = false,
   pilot = false
 const input = () => ({
@@ -29,6 +30,9 @@ async function share(copy = false) {
 }
 function mode() {
   const choice = el('mode').value
+  el('hint').hidden = el('start').hidden = !ready && !pilot
+  el('pair').hidden = el('pairCode').hidden = pilot && running
+  el('pairCode').closest('fieldset').querySelector('p').hidden = pilot && running
   el('routing').hidden = pilot
   el('services').hidden = pilot || choice !== 'agent'
   el('domainLabel').hidden = choice !== 'custom'
@@ -68,6 +72,31 @@ document.onchange = (e) => {
   mode()
   share()
 }
+let edit = 0
+function resetLog() {
+  edit++
+  el('result').hidden = el('filter').disabled = true
+  el('filter').textContent = 'Copy result'
+  el('result').value = el('saved').textContent = ''
+}
+resetLog()
+el('logs').oninput = async () => {
+  resetLog()
+  const rev = edit
+  if (!el('logs').value) return
+  try {
+    const result = await sleek.run('filter', el('logs').value)
+    if (rev !== edit) return
+    el('result').value = result.text
+    el('result').hidden = el('filter').disabled = false
+    el('saved').textContent =
+      result.saved > 0
+        ? result.saved.toLocaleString() + ' bytes removed · token savings vary by model'
+        : 'No repeated lines to shorten'
+  } catch {
+    if (rev === edit) el('saved').textContent = 'Unable to shorten this log.'
+  }
+}
 document.onclick = async (e) => {
   if (e.target.tagName !== 'BUTTON') return
   const id = e.target.id
@@ -75,15 +104,22 @@ document.onclick = async (e) => {
     if (id === 'pair') {
       const code = el('pairCode').value.trim()
       el('pairCode').value = ''
-      await sleek.run('pair', code)
+      el('pair').disabled = true
+      try {
+        await sleek.run('pair', code)
+      } finally {
+        el('pair').disabled = false
+      }
       pilot = true
       el('name').textContent = 'Local pilot · synthetic test only'
       el('protocol').value = 'amneziawg'
       el('relay').checked = true
       for (const item of ['protocol', 'routes', 'relay', 'command', ...services])
         el(item).disabled = true
-      el('status').textContent = 'Paired · ready to connect'
+      el('status').textContent = 'Connecting…'
+      el('advanced').open = false
       mode()
+      await sleek.run('start', input())
       return
     }
     if (id === 'command') {
@@ -92,20 +128,21 @@ document.onclick = async (e) => {
       return
     }
     if (id === 'clear') {
+      resetLog()
       el('logs').value = el('result').value = el('saved').textContent = ''
       el('result').hidden = true
       return
     }
     if (id === 'filter') {
-      const result = await sleek.run('filter', el('logs').value)
-      el('result').value = result.text
-      el('result').hidden = false
-      el('saved').textContent = result.saved + ' bytes removed · token cost varies by model'
+      if (el('result').hidden) return
+      await sleek.run('copy-log', el('result').value)
+      el('filter').textContent = 'Copied'
       return
     }
     if (id === 'share') return await share(true)
     const result = await sleek.run(id === 'start' && running ? 'stop' : id, input())
     if (id === 'choose' && result) {
+      ready = true
       pilot = false
       for (const item of ['protocol', 'routes', 'relay', 'command', ...services])
         el(item).disabled = false
