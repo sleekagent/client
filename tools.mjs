@@ -1,14 +1,45 @@
+import { fileURLToPath } from 'node:url'
+
 const apps = new Set(['claude','codex','agy','hermes','openclaw'])
-export function launchPlan(command, relay, parent = process.env) {
+
+export function childEnv(parent = process.env) {
+  return Object.fromEntries(Object.entries(parent).filter(([key]) => !/^SLEEK_/i.test(key)))
+}
+
+export function launchPlan(command, relay, parent = process.env, { redact = false, args = [] } = {}) {
   if (!apps.has(command)) throw Error('Choose claude, codex, agy, hermes or openclaw.')
-  const env = {...parent}
+  const env = childEnv(parent)
+  if (redact) {
+    if (command !== 'claude') throw Error('--redact requires Claude Code.')
+    const disabled = [env.CLAUDE_CODE_SIMPLE, env.CLAUDE_CODE_SAFE_MODE].some(
+      value => value && !/^(0|false|no|off)$/i.test(value),
+    )
+    if (disabled || args.some(arg => /^--(settings|bare|safe-mode)(=|$)/.test(arg)))
+      throw Error('Use --redact without bare mode, safe mode or a second --settings flag.')
+    const hook = {
+      type: 'command',
+      command: process.execPath,
+      args: [fileURLToPath(new URL('./redact.mjs', import.meta.url))],
+      timeout: 5,
+    }
+    const hooks = {
+      UserPromptSubmit: [{ hooks: [{ ...hook, onFailure: 'block' }] }],
+      PostToolUse: [{ matcher: '^Bash$', hooks: [hook] }],
+    }
+    args = ['--settings', JSON.stringify({ hooks }), ...args]
+    Object.assign(env, {
+      CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS: '1',
+      DISABLE_TELEMETRY: '1',
+      DISABLE_ERROR_REPORTING: '1',
+    })
+  }
   if (relay) {
     const proxy = 'http://127.0.0.1:17890'
     const bypass = ['localhost','127.0.0.1','::1',parent.no_proxy,parent.NO_PROXY].filter(Boolean).join(',')
-    if (bypass.split(',').some(s=>s.trim()==='*')) throw Error('NO_PROXY=* disables the relay. Review your proxy settings first.')
+    if (bypass.split(/[,\s]+/).includes('*')) throw Error('NO_PROXY=* disables the relay. Review your proxy settings first.')
     Object.assign(env,{HTTP_PROXY:proxy,HTTPS_PROXY:proxy,http_proxy:proxy,https_proxy:proxy,NO_PROXY:bypass,no_proxy:bypass})
   }
-  return {command,env}
+  return {command,env,args}
 }
 
 // Opt-in for diagnostic text only. Never rewrite files, tool arguments or JSON.

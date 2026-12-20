@@ -75,6 +75,25 @@ This invokes an installed CLI by name on PATH without a shell. Extra arguments p
 
 Paste short diagnostic excerpts into Token Saver for automatic local cleanup and choose Copy result after review or pipe text into `sleek save`. The filter strips terminal colors and collapses adjacent duplicates, preserving common error lines. It reports bytes removed. It does not intercept agent traffic, estimate bills, persist originals or modify files. Keep your original output and review the result before sharing. The CLI expects bounded input and passes invalid UTF-8 and inputs over 4 MiB through unchanged.
 
+### Personal data checks for Claude Code
+
+Choose **Check for personal data** under **Launch an agent** in Sleek Desktop, then copy and run the command. You can also start the installed CLI directly. The second command assumes the manual relay is already running.
+
+```sh
+sleek launch --redact claude
+sleek launch --relay --redact claude
+```
+
+Sleek drops its own `SLEEK_*` variables from the environment of launched agents and the routing engine, including the private gateway path. Other environment variables remain available. The optional `--redact` flag adds two [local hooks](https://code.claude.com/docs/en/hooks) to this Claude Code session only. It leaves sign-in, the API endpoint, the system time zone and global settings alone.
+
+- A matching prompt is blocked for you to edit. A blocked prompt may still appear in local history. Avoid putting sensitive text on the command line.
+- In successful Bash text results, matching values become `[email]`, `[home]` or `[time zone]` before the model sees them. Examples include `person@example.org`, `/Users/Example/src`, `/home/example/work`, `C:\Users\Example\src` and `TZ=Europe/Paris`. The path suffix stays visible.
+- The launcher requests [no automatic Git snapshot](https://code.claude.com/docs/en/env-vars), which also removes built-in commit and PR instructions. It opts out of [usage metrics and error reports](https://code.claude.com/docs/en/data-usage). This can affect feature flags and Remote Control. A tool can still run Git.
+
+Tested with Claude Code 2.1.345 on macOS using a local mock model. Check `/hooks` for both `UserPromptSubmit` and `PostToolUse` before relying on them. Older versions, managed settings, disabled hooks, interruptions or hook failures can prevent filtering. Avoid bare mode, safe mode and an additional `--settings` flag. This option applies to the CLI launched by Sleek, including the command copied from Sleek Desktop. It does not configure Anthropic's separate Desktop app.
+
+This is a best-effort check. It can miss data or mask useful output. The working directory, account, network address, automatic context, attachments, files read with other tools, commands, failed calls and organization telemetry can still contain identifying data. It does not provide anonymity. Use a dedicated project directory containing only files you are allowed to share.
+
 ## Local pilot pairing
 
 For the optional local developer sandbox, choose Pair desktop in the local site's account overview. Paste the single-use two-minute code into Desktop code and choose Connect. Pairing and tunnel verification run together. The app exchanges the code on 127.0.0.1:8787, keeps credentials out of the renderer and verifies the tunnel through a private synthetic health endpoint. Only run with the trusted local sandbox on your own computer. The test profile rejects other relay traffic and never enables system TUN. It does not provide internet access. A repeated pairing replaces the prior credential. Importing a normal gateway exits pilot mode.

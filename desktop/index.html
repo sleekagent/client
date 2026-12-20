@@ -14,6 +14,8 @@
 <button hidden id="copy">Copy proxy address</button><button hidden id="start">Start routing</button>
 <details><summary>Launch an agent</summary>
 <label>Application<select id="app"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="agy">Antigravity CLI</option><option value="hermes">Hermes</option><option value="openclaw">OpenClaw</option></select></label>
+<div id="redactOptions"><label>Check for personal data<input type="checkbox" id="redact" aria-describedby="redactHint"></label>
+<p id="redactHint">Experimental hooks block prompts and mask Bash output for common emails, home paths and labeled time zones. Skips the Git snapshot and opts out of metrics and error reports. Other context can still identify you.</p></div>
 <p>Start routing first. Paste the command into a terminal with the Sleek CLI installed. Sign in inside the original app. Only the selected API hosts have routing rules. Subscription traffic may go direct.</p>
 <button id="command">Copy launch command</button></details>
 <details><summary>Token Saver</summary>

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { select, config, routing } from './config.mjs'
 
-import {compact,launchPlan} from './tools.mjs'
+import {childEnv,compact,launchPlan} from './tools.mjs'
 import {connect} from 'node:net'
 import {once} from 'node:events'
 async function main() {
@@ -23,14 +23,16 @@ async function main() {
     return
   }
   if (command === 'launch') {
-    const relay=args[0]==='--relay'
-    if(relay)args.shift()
-    const plan=launchPlan(args.shift(),relay)
+    const flags = new Set()
+    while (args[0] === '--relay' || args[0] === '--redact') flags.add(args.shift())
+    const relay = flags.has('--relay')
+    const app = args.shift()
+    const plan = launchPlan(app, relay, process.env, { redact: flags.has('--redact'), args })
     if(relay){
       const socket=connect(17890,'127.0.0.1')
       try{await once(socket,'connect')}catch{throw Error('Start the Sleek Agent manual relay first.')}finally{socket.destroy()}
     }
-    const child=spawn(plan.command,args,{stdio:'inherit',env:plan.env,shell:false})
+    const child=spawn(plan.command,plan.args,{stdio:'inherit',env:plan.env,shell:false})
     const [status,signal]=await once(child,'exit')
     process.exitCode=status??(signal==='SIGINT'?130:1)
     return
@@ -78,9 +80,7 @@ async function main() {
       console.log(
         tun ? 'Automatic TUN requested' : 'Local proxy requested on http://127.0.0.1:17890',
       )
-    const env = { ...process.env }
-    for (const key of Object.keys(env)) if (key.startsWith('SLEEK_')) delete env[key]
-    const child = spawn('mihomo', flags, { stdio: 'inherit', env })
+    const child = spawn('mihomo', flags, { stdio: 'inherit', env: childEnv() })
     for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => child.kill(sig))
     process.exitCode = await new Promise((resolve, reject) => {
       child.on('error', () => reject(new Error('Cannot start mihomo. Check your PATH.')))

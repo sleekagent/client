@@ -69,6 +69,7 @@ sleek.status(({ running: active, msg }) => {
 document.onchange = (e) => {
   if (e.target.id === 'logs') return
   el('command').textContent = 'Copy launch command'
+  if (e.target.id === 'app') el('redactOptions').hidden = el('app').value !== 'claude'
   mode()
   share()
 }
@@ -123,7 +124,12 @@ document.onclick = async (e) => {
       return
     }
     if (id === 'command') {
-      await sleek.run('command', { app: el('app').value, relay: el('relay').checked })
+      const app = el('app').value
+      await sleek.run('command', {
+        app,
+        relay: el('relay').checked,
+        redact: app === 'claude' && el('redact').checked,
+      })
       el('command').textContent = 'Command copied'
       return
     }

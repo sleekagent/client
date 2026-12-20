@@ -2,7 +2,7 @@ import { attachXray } from '../xray.mjs'
 import { pair, pilotConfig, probe } from './pilot.mjs'
 let pilot = false
 let starting = false, quitting = false
-import { compact, launchPlan } from '../tools.mjs'
+import { childEnv, compact, launchPlan } from '../tools.mjs'
 import { app, BrowserWindow, dialog, ipcMain, clipboard } from 'electron'
 import { spawn } from 'node:child_process'
 import { join, basename } from 'node:path'
@@ -38,8 +38,10 @@ function stop() {
 async function handle(e, op, input) {
   if (e.senderFrame !== win.webContents.mainFrame) throw Error('Invalid sender')
   if (op === 'command') {
-    const plan = launchPlan(input.app, input.relay, {})
-    return clipboard.writeText('sleek launch ' + (input.relay ? '--relay ' : '') + plan.command)
+    const redact = input.redact === true
+    const plan = launchPlan(input.app, input.relay, {}, { redact })
+    const flags = (input.relay ? '--relay ' : '') + (redact ? '--redact ' : '')
+    return clipboard.writeText('sleek launch ' + flags + plan.command)
   }
   if (op === 'filter' || op === 'copy-log') {
     if (typeof input !== 'string' || input.length > 150000)
@@ -121,6 +123,7 @@ async function handle(e, op, input) {
     writeFileSync(file, JSON.stringify({ ...cfg, 'log-level': 'info' }), { mode: 0o600, flag: 'wx' })
     stopping = false
     const proc = (child = spawn(exe, ['-d', folder, '-f', file], {
+      env: childEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     }))
