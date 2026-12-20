@@ -1,0 +1,8 @@
+{
+  "name":"@sleekagent/client",
+  "version":"0.1.0",
+  "private":true,
+  "engines":{"node":">=24"},
+  "bin":{"sleek":"./sleek.mjs"},
+  "scripts":{"test":"node --test"}
+}

@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+import {statSync,readFileSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {spawn} from 'node:child_process'
+import {select,config,hosts} from './config.mjs'
+
+async function main() {
+  const [command,...args] = process.argv.slice(2)
+  const tun=args.includes('--tun')
+  const files=args.filter(a=>a!=='--tun')
+  if(!['routes','check','start'].includes(command)||files.length>1) {
+    throw new Error('Usage: sleek routes|check|start [profile.json] [--tun]')
+  }
+  const profile=files.length ? JSON.parse(readFileSync(files[0],'utf8')) : {services:Object.keys(hosts)}
+  const services=select(profile)
+  const protocol=profile.protocol??'amneziawg'
+  if(!['amneziawg','auto','vless'].includes(protocol)) throw new Error('Unknown protocol')
+  for(const name of services) console.log(hosts[name]+' → '+protocol)
+  console.log('Other destinations → direct')
+  if(command==='routes') return
+  const secret=process.env.SLEEK_GATEWAYS
+  if(!secret) throw new Error('Set SLEEK_GATEWAYS to your private gateway JSON file.')
+  const stat=statSync(secret)
+  if(!stat.isFile() || stat.size>65536 || (process.platform!=='win32' && (stat.mode & 0o077))) throw new Error('Use a private file readable only by you (chmod 600).')
+  const options=config(profile,JSON.parse(readFileSync(secret,'utf8')),tun)
+  const dir=mkdtempSync(join(tmpdir(),'sleek-'))
+  try {
+    const path=join(dir,'config.yaml')
+    writeFileSync(path,JSON.stringify(options),{flag:'wx',mode:0o600})
+    const flags=['-d',dir,'-f',path]
+    if(command==='check') flags.push('-t')
+    else console.log(tun?'Experimental TUN requested':'Local proxy requested on http://127.0.0.1:17890')
+    const env={...process.env}
+    for(const key of Object.keys(env)) if(key.startsWith('SLEEK_')) delete env[key]
+    const child=spawn('mihomo',flags,{stdio:'inherit',env})
+    for(const sig of ['SIGINT','SIGTERM','SIGHUP']) process.once(sig,()=>child.kill(sig))
+    process.exitCode=await new Promise((resolve,reject)=>{
+      child.on('error',()=>reject(new Error('Cannot start mihomo. Check your PATH.')))
+      child.on('close',(code,signal)=>resolve(code??(signal==='SIGINT'?130:1)))
+    })
+  } finally {
+    rmSync(dir,{recursive:true,force:true})
+  }
+}
+main().catch(error=>{console.error(error instanceof SyntaxError?'Invalid JSON profile':error.message);process.exitCode=1})
