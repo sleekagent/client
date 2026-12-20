@@ -1,6 +1,5 @@
 import { fileURLToPath } from 'node:url'
 import { postMatcher } from './privacy.mjs'
-
 import { agents } from './agents.mjs'
 
 export function childEnv(parent = process.env) {
@@ -8,14 +7,15 @@ export function childEnv(parent = process.env) {
 }
 
 export function launchPlan(command, relay, parent = process.env, { redact = false, args = [], socket } = {}) {
-  if (typeof command !== 'string' || !Object.hasOwn(agents, command)) throw Error('Choose an app listed by sleek clients.')
+  if (typeof command !== 'string' || !Object.hasOwn(agents, command))
+    throw Error('Choose an app listed by sleek clients.')
   const env = childEnv(parent)
   if (redact) {
     if (command !== 'claude') throw Error('--redact requires Claude Code.')
     const disabled = [env.CLAUDE_CODE_SIMPLE, env.CLAUDE_CODE_SAFE_MODE].some(
-      value => value && !/^(0|false|no|off)$/i.test(value),
+      (value) => value && !/^(0|false|no|off)$/i.test(value),
     )
-    if (disabled || args.some(arg => /^--(settings|bare|safe-mode)(=|$)/.test(arg)))
+    if (disabled || args.some((arg) => /^--(settings|bare|safe-mode)(=|$)/.test(arg)))
       throw Error('Use --redact without bare mode, safe mode or a second --settings flag.')
     const hook = {
       type: 'command',
@@ -40,29 +40,44 @@ export function launchPlan(command, relay, parent = process.env, { redact = fals
   }
   if (relay) {
     const proxy = 'http://127.0.0.1:17890'
-    const bypass = ['localhost','127.0.0.1','::1',parent.no_proxy,parent.NO_PROXY].filter(Boolean).join(',')
-    if (bypass.split(/[,\s]+/).includes('*')) throw Error('NO_PROXY=* disables the relay. Review your proxy settings first.')
-    Object.assign(env,{HTTP_PROXY:proxy,HTTPS_PROXY:proxy,http_proxy:proxy,https_proxy:proxy,NO_PROXY:bypass,no_proxy:bypass})
+    const bypass = ['localhost', '127.0.0.1', '::1', parent.no_proxy, parent.NO_PROXY]
+      .filter(Boolean)
+      .join(',')
+    if (bypass.split(/[,\s]+/).includes('*'))
+      throw Error('NO_PROXY=* disables the relay. Review your proxy settings first.')
+    Object.assign(env, {
+      HTTP_PROXY: proxy,
+      HTTPS_PROXY: proxy,
+      http_proxy: proxy,
+      https_proxy: proxy,
+      NO_PROXY: bypass,
+      no_proxy: bypass,
+    })
   }
-  return {command,env,args}
+  return { command, env, args }
 }
 
 // Opt-in for diagnostic text only. Never rewrite files, tool arguments or JSON.
 export function compact(text) {
   if (text.includes('\0')) return text
-  const lines=text.replace(/\x1b\[[0-9;]*m/g,'').split('\n')
-  const output=[]
-  for(let i=0;i<lines.length;){
-    const line=lines[i]
-    let j=i+1
-    while(j<lines.length && lines[j]===line)j++
-    const count=j-i
-    const summary=line+' [repeated '+count+' times]'
-    if(count>=3 && line.trim() && summary.length < count*line.length &&
-       !/error|exception|failed|fail\b|warn|panic|fatal|traceback|assert/i.test(line)){
+  const lines = text.replace(/\x1b\[[0-9;]*m/g, '').split('\n')
+  const output = []
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i]
+    let j = i + 1
+    while (j < lines.length && lines[j] === line) j++
+    const count = j - i
+    const summary = line + ' [repeated ' + count + ' times]'
+    if (
+      count >= 3 &&
+      line.trim() &&
+      summary.length < count * line.length &&
+      !/^\s*[\[{"<]/.test(line) &&
+      !/error|exception|fail|warn|panic|fatal|traceback|assert|exit|denied|timeout/i.test(line)
+    ) {
       output.push(summary)
-    }else for(let k=i;k<j;k++)output.push(line)
-    i=j
+    } else for (let k = i; k < j; k++) output.push(line)
+    i = j
   }
   return output.join('\n')
 }

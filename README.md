@@ -77,35 +77,68 @@ On a trusted workstation, set SLEEK_GATEWAYS as above. Run `node sleek.mjs route
 Install the CLI with npm link in this directory or run node sleek.mjs in place of sleek. Start routing separately, then use a command from the desktop Launch an agent panel or run one of these in a terminal.
 
 ```sh
+sleek clients
 sleek launch claude
 sleek launch --relay codex
-sleek launch agy
-sleek launch hermes
-sleek launch openclaw
+sleek launch --relay gemini
+sleek launch --relay opencode
 ```
 
-This invokes an installed CLI by name on PATH without a shell. Extra arguments pass through unchanged. Use --relay only with your own manual relay already active. The port check confirms a listener, not its identity. Only the child and its descendants inherit the new proxy settings. Existing proxy exceptions still apply. Some apps ignore proxy variables. No authentication or API endpoint is changed. Only the two exact API destinations are selected. Native subscription connectivity needs separate testing.
+This invokes an installed CLI by name on PATH without a shell. Extra arguments pass through unchanged. Use --relay only with your own manual relay already active. The port check confirms a listener, not its identity. Only the child and its descendants inherit the new proxy settings. Existing proxy exceptions still apply. Some apps ignore proxy variables. No authentication or API endpoint is changed. The default routing rules select only the two API hosts. For other providers, set the exact hosts in Advanced. Verify your own region, endpoints and app version. A client may use its own service, ignore proxy environment variables or reuse an existing process with different settings.
+
+| Client | Setup |
+| --- | --- |
+| Claude Code, Codex CLI, Gemini CLI | Launch an installed CLI. Each has its own optional Token Saver adapter below. |
+| OpenCode, Copilot CLI, Cursor Agent CLI, Aider, Goose, Qwen Code, Antigravity CLI, Hermes, OpenClaw, Cline CLI and Kilo Code CLI | Run `sleek clients` for the exact launch command. Sleek can pass proxy settings to the child. Use `sleek save` for manual log cleanup. |
+| Cursor, VS Code with Copilot, Cline or Continue, Windsurf | Start the manual relay, select the editor in Sleek and use the proxy address in the editor’s HTTP proxy settings. Check extension traffic separately. |
+| Claude Desktop, Codex app, ChatGPT Desktop | Use the application’s approved network settings or Sleek automatic routing. The Codex app can review shared local Codex hooks. Claude Code privacy hooks apply only to the CLI. |
 
 Paste short diagnostic excerpts into Token Saver for automatic local cleanup and choose Copy result after review or pipe text into `sleek save`. The filter strips terminal colors and collapses adjacent duplicates, preserving common error lines. It reports bytes removed. It does not intercept agent traffic, estimate bills, persist originals or modify files. Keep your original output and review the result before sharing. The CLI expects bounded input and passes invalid UTF-8 and inputs over 4 MiB through unchanged.
 
+### Optional Token Saver hooks
+
+The launcher, relay and calculator work independently. To shorten repetitive shell results automatically, install for a specific client. Local-only setup never contacts a Sleek account. Choose one client ID from `claude`, `codex` or `gemini`.
+
+```sh
+sleek hooks install claude
+sleek hooks status claude
+sleek hooks off claude
+sleek hooks on claude
+sleek hooks uninstall claude
+```
+
+Installation adds a session start hook and a shell result hook to user-level JSON settings. Keep the Node executable and Sleek installation in place. Uninstall before moving them. Existing unrelated settings are preserved and the installer rejects symlinks, comments and invalid JSON. Restart the client after installation or removal.
+
+- [Claude Code](https://code.claude.com/docs/en/hooks) uses `PostToolUse` for Bash. The optional privacy launch combines both filters so a shortened result cannot overwrite a masked one.
+- [Codex](https://developers.openai.com/codex/hooks/) uses `PostToolUse` feedback for plain Bash output. Review both commands in `/hooks` before they will run. Hook trust stays under your control.
+- [Gemini CLI](https://geminicli.com/docs/hooks/reference/) uses `AfterTool` for plain `run_shell_command` results. Gemini can identify the shortened replacement as hook feedback.
+
+Each adapter leaves unsupported results alone. Check the filtered output before relying on line counts or exact formatting. Repetition can be meaningful and savings vary. No native hook is installed by choosing a relay.
+
+For account control, sign in, open **AI savings → Set up a client** and use the command there, including its `--account` origin. Paste the one-time code at the prompt. You can link an existing local installation the same way. Account links start on. Use **Refresh status** and match the installation ID with `sleek hooks status`. The dashboard shows the configured setting and whether it has been fetched. A session start checks the preference with an installation credential and updates the local switch for that client. A failed lookup disables saving. Restart the client after changes. In linked mode, use the account switch instead of local on/off commands. Uninstall removes the matching entries and requests unlinking. If offline, unlink from your account too.
+
+Only linking, preference lookup and removal require the account service. The credential stays in the user's private Sleek settings. The service receives no tool input or output through these calls. Local programs running as you can access those files. A client can still send its own data to its provider.
+
 ### Personal data checks for Claude Code
 
-Choose **Check for personal data** under **Launch an agent** in Sleek Desktop, then copy and run the command. You can also start the installed CLI directly. The second command assumes the manual relay is already running.
+Choose **Check for personal data** in Sleek Desktop, then copy and run the command. The second example assumes your manual relay is running.
 
 ```sh
 sleek launch --redact claude
 sleek launch --relay --redact claude
 ```
 
-Sleek drops its own `SLEEK_*` variables from the environment of launched agents and the routing engine, including the private gateway path. Other environment variables remain available. The optional `--redact` flag adds two [local hooks](https://code.claude.com/docs/en/hooks) to this Claude Code session only. It leaves sign-in, the API endpoint, the system time zone and global settings alone.
+Sleek strips inherited `SLEEK_*` variables including the private gateway path. It sets a non-secret marker for the combined filter. Credentials, provider endpoint, OS time zone and global Claude settings stay unchanged.
 
-- A matching prompt is blocked for you to edit. A blocked prompt may still appear in local history. Avoid putting sensitive text on the command line.
-- In successful Bash text results, matching values become `[email]`, `[home]` or `[time zone]` before the model sees them. Examples include `person@example.org`, `/Users/Example/src`, `/home/example/work`, `C:\Users\Example\src` and `TZ=Europe/Paris`. The path suffix stays visible.
-- The launcher requests [no automatic Git snapshot](https://code.claude.com/docs/en/env-vars), which also removes built-in commit and PR instructions. It opts out of [usage metrics and error reports](https://code.claude.com/docs/en/data-usage). This can affect feature flags and Remote Control. A tool can still run Git.
+- **Prompts.** Claude Code cannot rewrite submitted prompts through a [submission hook](https://code.claude.com/docs/en/hooks#userpromptsubmit). Matching prompts are blocked for review. You can resubmit using the suggested placeholders. The original may still be in local history.
+- **Results.** Successful Bash, PowerShell, text Read, Grep, Glob, Edit and Write results are checked for email addresses, home-directory prefixes and labeled time zones. Path suffixes stay visible. A repeated value uses the same random placeholder in that session. Known time zones are also masked if later shown without the label.
+- **Local replies.** [MessageDisplay](https://code.claude.com/docs/en/hooks#messagedisplay) restores known placeholders in terminal replies. Piped output stays masked unless you deliberately add `--restore-output` before `claude`. Restored text can be sensitive. Check before copying, sharing or following links.
+- **Local files.** A text Read makes the values in that file eligible for restoration in a Write or an Edit replacement to the same path. Normal tool permissions still apply. Claude validates Edit search text before hooks, so edit around masked text. Use relative paths. Sleek refuses unresolved placeholders and never substitutes originals into shell commands, paths, network or third-party tool inputs.
+- **Lifetime.** The launcher keeps bounded mappings in memory, separated by Claude session, and communicates with hook processes over a local socket. Restarting loses the mapping. A new launch cannot restore old placeholders. If the socket is unavailable the hook can still mask values but cannot restore them.
 
-Tested with Claude Code 2.1.345 on macOS using a local mock model. Check `/hooks` for both `UserPromptSubmit` and `PostToolUse` before relying on them. Older versions, managed settings, disabled hooks, interruptions or hook failures can prevent filtering. Avoid bare mode, safe mode and an additional `--settings` flag. This option applies to the CLI launched by Sleek, including the command copied from Sleek Desktop. It does not configure Anthropic's separate Desktop app.
+Tested with Claude Code 2.1.345 on macOS against a local mock model. Check `/hooks` for UserPromptSubmit, PreToolUse, PostToolUse and MessageDisplay. A managed policy, hook timeout, disabled hook or older CLI can prevent filtering. This mode requests no automatic Git snapshot, inline file expansion, usage metrics or error reports. It can affect Git instructions, feature flags and Remote Control.
 
-This is a best-effort check. It can miss data or mask useful output. The working directory, account, network address, automatic context, attachments, files read with other tools, commands, failed calls and organization telemetry can still contain identifying data. It does not provide anonymity. Use a dedicated project directory containing only files you are allowed to share.
+This is a best-effort filter. The working directory, automatic instructions including `CLAUDE.md`, account, network address, commands, failures, binary attachments, local transcripts and separate telemetry may expose identifying data. Only use projects whose contents you are allowed to share. This does not provide anonymity.
 
 ## Local pilot pairing
 

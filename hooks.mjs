@@ -9,7 +9,10 @@ import { agents, savers } from './agents.mjs'
 
 const root = join(homedir(), '.config', 'sleekagent', 'hooks')
 const stateFile = app => join(root, app + '.json')
-const runtimeFile = state => join(root, state.id + '.active')
+function runtimeFile(state) {
+  if (!/^[a-f0-9-]{36}$/.test(state.id)) throw Error('Invalid installation record.')
+  return join(root, state.id + '.active')
+}
 
 function configPath(app) {
   if (app === 'codex') return join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'hooks.json')
@@ -131,6 +134,9 @@ export async function manageHooks([action, app, flag, origin, ...rest]) {
       rest.length || (flag !== undefined && (action !== 'install' || flag !== '--account' || !origin)))
     throw Error('Usage: sleek hooks install|status|on|off|uninstall claude|codex|gemini [--account https://your-account-site]')
   const file = stateFile(app)
+  if (origin) originOf(origin)
+  // Wait for the person at the terminal before reading or merging client settings.
+  const code = origin ? await readCode() : null
   const old = load(file, true)
   const config = settings(app, old)
   const name = agents[app] + ' Token Saver'
@@ -142,10 +148,9 @@ export async function manageHooks([action, app, flag, origin, ...rest]) {
   if (action === 'install') {
     if (old?.origin && origin) throw Error('Uninstall before changing linked accounts.')
     const state = old ? { ...old } : { id:randomUUID(), enabled:true, path:config.path, groups:config.groups }
-    if (origin) originOf(origin)
-    const code = origin ? await readCode() : null
     const before = load(config.path)
     if (!config.installed) config.update(true)
+    const installed = load(config.path)
     try {
       if (origin) {
         state.origin = origin
@@ -154,16 +159,19 @@ export async function manageHooks([action, app, flag, origin, ...rest]) {
       }
       store(file, state)
       if (origin) {
-        await account(origin, 'hook-link', { code, client:app, id:state.id, token:state.token })
-        store(runtimeFile(state), { enabled:true })
+        const linked = await account(origin, 'hook-link', { code, client:app, id:state.id, token:state.token })
+        if (linked.ok !== true) throw Error('Could not confirm account link.')
       }
     } catch (e) {
-      if (!config.installed) {
+      if (isDeepStrictEqual(load(file, true), state)) {
+        if (old) store(file, old)
+        else rmSync(file, {force:true})
+      }
+      // Another program may have saved new settings during the account request.
+      if (!config.installed && isDeepStrictEqual(load(config.path), installed)) {
         if (before) store(config.path, before)
         else rmSync(config.path, {force:true})
       }
-      if (old) store(file, old)
-      else rmSync(file, {force:true})
       throw e
     }
     return name + ' · installed · ' + state.id.slice(0,8) + '. Restart the client.' +

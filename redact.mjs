@@ -10,8 +10,16 @@ function send(path, body) {
     client.on('error', reject)
     client.setEncoding('utf8')
     let result = ''
-    client.on('data', chunk => { result += chunk })
-    client.on('end', () => result ? resolve(JSON.parse(result)) : reject(Error()))
+    client.on('data', (chunk) => {
+      result += chunk
+    })
+    client.on('end', () => {
+      try {
+        resolve(JSON.parse(result))
+      } catch {
+        reject(Error())
+      }
+    })
     client.end(body)
   })
 }

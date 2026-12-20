@@ -8,15 +8,16 @@ import { privacySession } from './privacy.mjs'
 export async function openPrivacy(options) {
   const dir = process.platform === 'win32' ? null : mkdtempSync('/tmp/sleek-hooks-')
   const path = dir ? dir + '/hook' : '\\\\.\\pipe\\sleek-' + randomUUID()
-  const sessions = new Map(), connections = new Set()
-  const server = createServer({ allowHalfOpen: true }, socket => {
+  const sessions = new Map(),
+    connections = new Set()
+  const server = createServer({ allowHalfOpen: true }, (socket) => {
     connections.add(socket)
     socket.once('close', () => connections.delete(socket))
     socket.on('error', () => socket.destroy())
     socket.setTimeout(4000, () => socket.destroy())
     let body = ''
     socket.setEncoding('utf8')
-    socket.on('data', chunk => {
+    socket.on('data', (chunk) => {
       body += chunk
       if (body.length > 8388608) socket.destroy()
     })
