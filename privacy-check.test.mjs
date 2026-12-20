@@ -33,7 +33,7 @@ function setup(t) {
   return { home, env, run }
 }
 
-test('profile coverage matches every launcher and guide, with no changes on ordinary launches', () => {
+test('all launchers apply supported telemetry opt-outs independently of privacy and routing', () => {
   assert.deepEqual(Object.keys(profiles).sort(), Object.keys(agents).sort())
   assert.deepEqual(Object.keys(editorPrivacy).sort(), Object.keys(guides).sort())
   const env = {
@@ -46,8 +46,10 @@ test('profile coverage matches every launcher and guide, with no changes on ordi
   for (const app of Object.keys(agents)) {
     const base = launchPlan(app, false, env, { args })
     const plan = launchPlan(app, true, env, { args, privacy: true })
-    assert.deepEqual(base.args, args)
-    assert.deepEqual(base.env, { TZ: env.TZ, HOME: env.HOME, OPENAI_API_KEY: env.OPENAI_API_KEY })
+    assert.deepEqual(base.args, [...(profiles[app].telemetry?.args ?? []), ...args])
+    assert.deepEqual(base.env, {
+      TZ: env.TZ, HOME: env.HOME, OPENAI_API_KEY: env.OPENAI_API_KEY, ...profiles[app].telemetry?.env,
+    })
     assert.equal(plan.env.TZ, env.TZ)
     assert.equal(plan.env.OPENAI_API_KEY, env.OPENAI_API_KEY)
     assert.equal(plan.env.SLEEK_PRIVATE, undefined)
@@ -61,6 +63,14 @@ test('profile coverage matches every launcher and guide, with no changes on ordi
     'analytics.enabled=false',
     '-c',
     'otel.log_user_prompt=false',
+    '-c',
+    'otel.exporter="none"',
+    '-c',
+    'otel.trace_exporter="none"',
+    '-c',
+    'otel.metrics_exporter="none"',
+    '-c',
+    'feedback.enabled=false',
     '-c',
     'history.persistence="none"',
   ])

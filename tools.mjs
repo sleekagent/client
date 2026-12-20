@@ -7,6 +7,44 @@ export function childEnv(parent = process.env) {
   return Object.fromEntries(Object.entries(parent).filter(([key]) => !/^SLEEK_/i.test(key)))
 }
 
+// Some clients start a separate exporter simply because a destination
+// exists. Limit these changes to the child and explicit privacy launches.
+function privateDiagnostics(command, env) {
+  if (!['claude', 'copilot', 'goose', 'kilo', 'opencode', 'openclaw'].includes(command)) return
+  for (const key of Object.keys(env)) {
+    if (
+      /^OTEL_EXPORTER_OTLP_(?:(?:TRACES|METRICS|LOGS)_)?(?:ENDPOINT|HEADERS)$/i.test(key) ||
+      (command === 'copilot' && /^COPILOT_OTEL_FILE_EXPORTER_PATH$/i.test(key))
+    )
+      delete env[key]
+  }
+  env.OTEL_SDK_DISABLED = 'true'
+}
+
+function conflicts(command, args, privacy) {
+  return args.some((arg) => {
+    if (command === 'gemini' || command === 'qwen')
+      return /^--(?:telemetry(?:-log-prompts|LogPrompts)?|openai-logging|openaiLogging)(?:=(?!false$)|$)/.test(
+        arg,
+      )
+    if (command === 'aider') return /^--analytics(?:=|$)/.test(arg)
+    if (command === 'copilot') return /^--disable-client-telemetry=(?!true$)/.test(arg)
+    if (command !== 'codex') return false
+    const override = arg.replace(/^(?:-c=?|--config=)/, '')
+    if (!override.includes('=')) return false
+    const key = override.split('=', 1)[0].replace(/["'\s]/g, '')
+    const [section, field] = key.split('.')
+    if (section === 'analytics') return !field || field === 'enabled'
+    if (!privacy) return false
+    if (section === 'feedback') return !field || field === 'enabled'
+    if (section === 'history') return !field || field === 'persistence'
+    return (
+      section === 'otel' &&
+      (!field || ['log_user_prompt', 'exporter', 'trace_exporter', 'metrics_exporter'].includes(field))
+    )
+  })
+}
+
 export function launchPlan(
   command,
   relay,
@@ -16,20 +54,17 @@ export function launchPlan(
   if (typeof command !== 'string' || !Object.hasOwn(agents, command))
     throw Error('Choose an app listed by sleek clients.')
   const env = childEnv(parent)
-  if (privacy) {
-    const profile = profiles[command]
-    if (
-      (['gemini', 'qwen'].includes(command) &&
-        args.some((arg) => /^--(?:telemetry(?:-log-prompts)?|openai-logging)(?:=|$)/.test(arg))) ||
-      (command === 'aider' && args.some((arg) => /^--analytics(?:=|$)/.test(arg))) ||
-      (command === 'copilot' && args.some((arg) => arg.startsWith('--disable-client-telemetry='))) ||
-      (command === 'codex' &&
-        args.some((arg) => /(?:analytics\.enabled|otel\.log_user_prompt|history\.persistence)\s*=/.test(arg)))
-    )
-      throw Error('Conflicting settings. Remove the override when using --privacy.')
+  const profile = profiles[command]
+  if (conflicts(command, args, privacy))
+    throw Error('Conflicting settings. Remove the telemetry or privacy override before launching.')
+  const defaults = profile.telemetry?.args ?? []
+  Object.assign(env, profile.telemetry?.env)
+  if (privacy || redact) {
+    privateDiagnostics(command, env)
     Object.assign(env, profile.env)
     if (profile.args) args = [...profile.args, ...args]
   }
+  if (defaults.length && !(defaults.length === 1 && args[0] === defaults[0])) args = [...defaults, ...args]
   if (redact) {
     if (command !== 'claude') throw Error('--redact requires Claude Code.')
     const disabled = [env.CLAUDE_CODE_SIMPLE, env.CLAUDE_CODE_SAFE_MODE].some(
@@ -50,7 +85,7 @@ export function launchPlan(
       MessageDisplay: [{ hooks: [hook] }],
     }
     args = ['--settings', JSON.stringify({ hooks }), ...args]
-    Object.assign(env, profiles.claude.env, { SLEEK_COMBINED_HOOK: '1' })
+    env.SLEEK_COMBINED_HOOK = '1'
   }
   if (relay) {
     const proxy = 'http://127.0.0.1:17890'

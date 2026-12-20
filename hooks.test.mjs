@@ -41,7 +41,7 @@ test('every listed CLI is allowlisted, proxy scoped and receives passthrough arg
   for (const app of Object.keys(agents)) {
     assert.ok(clientList().includes('sleek launch --relay ' + app))
     const plan = launchPlan(app, true, {}, { args: ['x', '--foo'] })
-    assert.deepEqual(plan.args, ['x', '--foo'])
+    assert.deepEqual(plan.args.slice(-2), ['x', '--foo'])
     assert.equal(plan.command, app)
     assert.equal(plan.env.HTTPS_PROXY, 'http://127.0.0.1:17890')
   }

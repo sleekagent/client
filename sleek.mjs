@@ -16,7 +16,8 @@ import { compact, launchPlan } from './tools.mjs'
 import { connect } from 'node:net'
 import { clientList } from './agents.mjs'
 import { preflight, privacyCommand } from './privacy-check.mjs'
-import { manageHooks, saverEnabled } from './hooks.mjs'
+import { geminiTelemetry, manageHooks, saverEnabled } from './hooks.mjs'
+import { privacyHint } from './privacy-profiles.mjs'
 import { compactBash } from './saver.mjs'
 import { recordSavings } from './savings.mjs'
 import { openPrivacy } from './privacy-server.mjs'
@@ -62,6 +63,16 @@ async function main() {
     }) : null
     try {
       const plan = launchPlan(app, relay, process.env, { redact, privacy: check, args, socket: privacy?.path })
+      if (check || redact) console.error(privacyHint(app))
+      if (app === 'gemini' && check) {
+        try { console.error(geminiTelemetry()) }
+        catch { console.error('Could not confirm Gemini usage statistics. Review your user profile.') }
+      } else if (app === 'gemini') {
+        console.error('Gemini usage statistics are separate. Check them with sleek privacy telemetry-status gemini.')
+      }
+      if (relay) {
+        console.error('Relay mode sets HTTP and HTTPS proxies for this launch. Verify the listener and any existing network policy. Sign-in and API traffic can take different routes.')
+      }
       const child = spawn(plan.command, plan.args, { stdio: 'inherit', env: plan.env, shell: false })
       const forward = signal => child.kill(signal)
       const signals = ['SIGINT', 'SIGTERM', 'SIGHUP']

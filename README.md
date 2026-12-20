@@ -2,7 +2,7 @@
 
 Desktop and command-line clients for local AI tools. The client builds a scoped profile and runs the separately installed [Mihomo engine](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.35). The default is [AmneziaWG](https://docs.amnezia.org/documentation/amnezia-wg/). VLESS over TCP with verified TLS is an optional Xray-compatible path.
 
-Read [Split routing](ROUTING.md) for app selection, country suggestions and mobile profiles.
+Read [Split routing](ROUTING.md) for app selection, country suggestions and mobile profiles. Check [account safety and data collection](ACCOUNT-SAFETY.md) before connecting an agent.
 
 ## Desktop beta
 
@@ -96,7 +96,9 @@ sleek launch --relay gemini
 sleek launch --relay opencode
 ```
 
-This invokes an installed CLI by name on PATH without a shell. Extra arguments pass through unchanged. Use --relay only with your own manual relay already active. The port check confirms a listener, not its identity. Only the child and its descendants inherit the new proxy settings. Existing proxy exceptions still apply. Some apps ignore proxy variables. No authentication or API endpoint is changed. The default routing rules select only the two API hosts. For other providers, set the exact hosts in Advanced. Verify your own region, endpoints and app version. A client may use its own service, ignore proxy environment variables or reuse an existing process with different settings.
+Sleek requests [supported telemetry opt-outs](PRIVACY.md#telemetry-controls) by default for new CLI processes. Add `--privacy` before the app name to check project context and limit custom diagnostics where supported. Gemini usage statistics need a separate user preference. Run `sleek privacy telemetry-off gemini` to set it and `sleek privacy telemetry-status gemini` to inspect it. A provider can still identify the account. Claude Code metrics opt-out may affect Remote Control.
+
+This invokes an installed CLI by name on PATH without a shell. Sleek prepends supported preferences and rejects conflicting telemetry overrides. Use --relay only with your own manual relay already active. The port check confirms a listener, not its identity. Only the child and its descendants inherit the new proxy settings. Existing proxy exceptions still apply. Some apps ignore proxy variables. No authentication or API endpoint is changed. The default routing rules select only the two API hosts. For other providers, set the exact hosts in Advanced. Verify your own region, endpoints and app version. A client may use its own service, ignore proxy environment variables or reuse an existing process with different settings.
 
 | Client | Setup |
 | --- | --- |

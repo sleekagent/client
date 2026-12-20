@@ -1,4 +1,5 @@
 import { isIP } from 'node:net'
+import { providerHosts, currentFeed } from './providers.mjs'
 
 function requireValue(value, message = 'Check the gateway profile format.') {
   if (!value) throw new Error(message)
@@ -11,6 +12,19 @@ function checkKeys(input, allowed) {
   )
 }
 const server = (s) => typeof s === 'string' && s.length < 254 && (isIP(s) || /^[a-zA-Z0-9.-]+$/.test(s))
+const providerDomains = [
+  'anthropic.com', 'claude.ai', 'claude.com', 'openai.com', 'chatgpt.com',
+  'generativelanguage.googleapis.com', 'gemini.google.com', 'githubcopilot.com',
+]
+
+function providerDestination(hostname) {
+  const target = hostname.replace(/\.+$/, '')
+  const ids = ['anthropic', 'openai']
+  const known = [...providerHosts(ids, true), ...providerHosts(ids, true, currentFeed())]
+  return known.some((host) => target === host.toLowerCase()) ||
+    providerDomains.some(domain => target === domain || target.endsWith('.' + domain))
+}
+
 function endpoint(p) {
   requireValue(p && server(p.server) && Number.isInteger(p.port) && p.port > 0 && p.port <= 65535)
   return { server: p.server, port: p.port }
@@ -100,6 +114,12 @@ export function upstream(protocol = 'amneziawg', privateProfile) {
       !health.search &&
       !health.hash,
     'Auto mode requires an approved HTTPS healthURL.',
+  )
+  // The fallback group polls repeatedly, even when the agent is idle.
+  // A provider API, chat or sign-in page is never a gateway health target.
+  requireValue(
+    !providerDestination(health.hostname),
+    'Use an operator-controlled health endpoint. Do not probe an AI service.',
   )
   const wg = awg(amneziawg, 'AmneziaWG')
   const proxies = preferred

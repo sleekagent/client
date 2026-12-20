@@ -13,6 +13,16 @@ const amneziawg = {
 }
 const vless = { server: 'alt.example.test', port: 443, uuid: randomUUID() }
 const sample = { amneziawg, vless, healthURL: 'https://test.example.test/health' }
+test('automatic health checks cannot repeatedly probe known model, chat or login services', () => {
+  const profile = { protocol: 'auto', services: ['openai'] }
+  for (const host of ['api.anthropic.com', 'CHATGPT.com.', 'auth.openai.com', 'cdn.oaistatic.com',
+    'claude.ai', 'generativelanguage.googleapis.com', 'api.githubcopilot.com']) {
+    const healthURL = 'https://' + host + '/status'
+    assert.throws(() => config(profile, { ...sample, healthURL }), /operator-controlled/)
+  }
+  const healthURL = 'https://gateway.example.test/health'
+  assert.equal(config(profile, { ...sample, healthURL })['proxy-groups'][0].url, healthURL)
+})
 test('defaults to AmneziaWG, selected exact domains only', () => {
   const c = config({ services: ['anthropic'] }, sample)
   assert.deepEqual(c.rules, ['DOMAIN,api.anthropic.com,Agent', 'MATCH,DIRECT'])

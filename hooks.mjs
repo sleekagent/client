@@ -48,6 +48,32 @@ function store(path, value) {
   }
 }
 
+// Gemini's usage statistics preference is independent of OpenTelemetry.
+// Only the explicit setup command may persist it. Never replace system
+// settings, project policy, or the credentials and hooks in this profile.
+export function geminiTelemetry(disable = false) {
+  const home = process.env.GEMINI_CLI_HOME || homedir()
+  if (!isAbsolute(home)) throw Error('Use an absolute Gemini CLI home directory.')
+  const path = join(home, '.gemini', 'settings.json')
+  const config = load(path) ?? {}
+  for (const key of ['privacy', 'telemetry']) {
+    const section = config[key]
+    if (section !== undefined && (!section || typeof section !== 'object' || Array.isArray(section)))
+      throw Error('Invalid Gemini privacy or telemetry settings. No changes made.')
+  }
+  const usageOff = config.privacy?.usageStatisticsEnabled === false
+  const exportOff = config.telemetry?.enabled === false && config.telemetry?.logPrompts === false
+  if (disable && !(usageOff && exportOff)) {
+    config.privacy = { ...config.privacy, usageStatisticsEnabled: false }
+    config.telemetry = { ...config.telemetry, enabled: false, logPrompts: false }
+    store(path, config)
+  }
+  const status = (off) => (disable || off ? 'off' : 'not explicitly off')
+  return 'Gemini CLI user settings · usage statistics ' + status(usageOff) +
+    ' · OpenTelemetry and prompt logging ' + status(exportOff) +
+    '. ' + (disable ? 'Restart Gemini CLI. ' : '') + 'Check workspace and managed overrides separately.'
+}
+
 export const hookScript = fileURLToPath(new URL('./saver-hook.mjs', import.meta.url))
 
 function hookCommand(app, script) {

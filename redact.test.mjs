@@ -47,7 +47,7 @@ test('redaction is opt-in and retains native credentials, arguments and relay', 
     'CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS',
   ]) {
     assert.equal(plan.env[name], '1')
-    assert.equal(normal.env[name], undefined)
+    assert.equal(normal.env[name], name.startsWith('DISABLE_') ? '1' : undefined)
     assert.equal(parent[name], undefined)
   }
 })

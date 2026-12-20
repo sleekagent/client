@@ -9,7 +9,10 @@ test('explicit proxy only in child process, no arbitrary launch targets',()=>{
   assert.equal(child.env.HTTPS_PROXY,child.env.https_proxy)
   assert.equal(child.env.NO_PROXY,'localhost,127.0.0.1,::1,internal.local')
   assert.equal(child.command,app)
-  assert.deepEqual(launchPlan(app,false,env).env,env)
+  const direct=launchPlan(app,false,env).env
+  assert.equal(direct.https_proxy,env.https_proxy)
+  assert.equal(direct.HTTPS_PROXY,undefined)
+  assert.equal(direct.NO_PROXY,env.NO_PROXY)
  }
  assert.equal(env.NO_PROXY,'internal.local')
  assert.throws(()=>launchPlan('agy',true,{NO_PROXY:'*'}))

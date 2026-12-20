@@ -76,11 +76,16 @@ try {
   assert.equal(await page.inputValue('#masked'), '')
   assert.equal(await page.evaluate(() => JSON.stringify(calls).includes('owner@')), false)
   await page.getByText('Launch an agent', { exact: true }).click()
+  assert.match(await page.textContent('#launchHint'), /telemetry opt-outs on every launch/)
   for (const id of Object.keys({ ...agents, ...guides })) {
     await page.selectOption('#app', id)
     assert.equal(await page.textContent('#privacyHint'), privacyHint(id))
     assert.equal(await page.isVisible('#privacy'), Object.hasOwn(agents, id))
   }
+  await page.selectOption('#app', 'gemini')
+  assert.match(await page.textContent('#privacyHint'), /telemetry-off gemini/)
+  await page.selectOption('#app', 'agy')
+  assert.match(await page.textContent('#privacyHint'), /Enable Telemetry/)
   await page.selectOption('#app', 'codex')
   await page.check('#privacy')
   await page.click('#command')

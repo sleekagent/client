@@ -1,47 +1,72 @@
 // Local hints and a bounded list of possible instruction sources, not a claim
 // that each client loads every listed file. No discovery of installed apps.
+// "telemetry" applies to every Sleek launch. The other env and args apply
+// only to --privacy or Claude's --redact, including custom trace controls.
 const project = ['AGENTS.md']
 export const profiles = {
   claude: {
     files: ['CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md', '.claude/CLAUDE.local.md', '.claude/rules'],
+    telemetry: { env: { DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1' } },
     env: {
-      DISABLE_TELEMETRY: '1',
-      DISABLE_ERROR_REPORTING: '1',
+      DISABLE_FEEDBACK_COMMAND: '1',
+      CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY: '1',
+      CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL: '0',
+      CLAUDE_CODE_ENABLE_TELEMETRY: '0',
+      CLAUDE_CODE_ENHANCED_TELEMETRY_BETA: '0',
+      ENABLE_ENHANCED_TELEMETRY_BETA: '0',
+      OTEL_LOG_USER_PROMPTS: '0',
+      OTEL_LOG_ASSISTANT_RESPONSES: '0',
+      OTEL_LOG_TOOL_CONTENT: '0',
+      OTEL_LOG_TOOL_DETAILS: '0',
+      OTEL_LOG_RAW_API_BODIES: '0',
+      OTEL_LOG_MANAGED_SETTINGS: '0',
       CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS: '1',
       CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1',
     },
     detail:
-      'Skips optional telemetry, error reports, initial Git snapshot and inline file expansion. Review instruction imports, memory and MCP tools.',
+      'Opts out of metrics and error reports. With --privacy or --redact, also disables feedback, diagnostic exports, the initial Git snapshot and inline file expansion. Remote Control may be unavailable.',
   },
   codex: {
     files: [...project, 'AGENTS.override.md'],
+    telemetry: { args: ['-c', 'analytics.enabled=false'] },
     args: [
       '-c',
-      'analytics.enabled=false',
-      '-c',
       'otel.log_user_prompt=false',
+      '-c',
+      'otel.exporter="none"',
+      '-c',
+      'otel.trace_exporter="none"',
+      '-c',
+      'otel.metrics_exporter="none"',
+      '-c',
+      'feedback.enabled=false',
       '-c',
       'history.persistence="none"',
     ],
     detail:
-      'Disables built-in analytics, prompt logging in OpenTelemetry and command history for this launch. Review rollouts, /memories and configured exporters separately.',
+      'Opts out of analytics. With --privacy, also requests no log, trace or metric exports, feedback or command history. Review stored sessions and memory separately.',
   },
   gemini: {
     files: ['GEMINI.md'],
-    env: { GEMINI_TELEMETRY_ENABLED: 'false', GEMINI_TELEMETRY_LOG_PROMPTS: 'false' },
+    telemetry: { env: { GEMINI_TELEMETRY_ENABLED: 'false', GEMINI_TELEMETRY_LOG_PROMPTS: 'false' } },
     detail:
-      'Disables OpenTelemetry and prompt logging. Review privacy.usageStatisticsEnabled separately, plus /memory, imports and extensions.',
+      'Opts out of OpenTelemetry and prompt logging. Usage statistics are separate. Run sleek privacy telemetry-off gemini to disable them in your user settings. Review workspace overrides and extensions.',
   },
   opencode: {
     files: [...project, 'CLAUDE.md'],
     detail:
-      'Check project and global instructions, sharing, server plugins and trace exports. OpenCode versions use different plugin interfaces.',
+      'With --privacy, removes inherited OTLP destinations from the CLI. Check any running service, plugins, sharing and global instructions separately.',
   },
   copilot: {
     files: [...project, '.github/copilot-instructions.md', '.github/instructions', 'CLAUDE.md', 'GEMINI.md'],
-    args: ['--disable-client-telemetry'],
+    telemetry: { args: ['--disable-client-telemetry'] },
+    env: {
+      COPILOT_OTEL_ENABLED: 'false',
+      OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT: 'NO_CONTENT',
+      OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: 'false',
+    },
     detail:
-      'Disables first-party CLI telemetry. Review server-side collection, trusted folders, URL permissions and custom telemetry separately.',
+      'Opts out of first-party CLI telemetry. With --privacy, also removes inherited collector and trace file destinations. Server-side activity is separate.',
   },
   'cursor-agent': {
     files: [...project, '.cursorrules', '.cursor/rules'],
@@ -50,30 +75,34 @@ export const profiles = {
   },
   aider: {
     files: ['CONVENTIONS.md', ...project],
-    args: ['--no-analytics'],
+    telemetry: { args: ['--no-analytics'] },
     detail:
       'Disables session analytics. Review the repository map, files added with /read, chat and input history and Git attribution.',
   },
   goose: {
     files: [...project, '.goosehints'],
-    env: { GOOSE_TELEMETRY_ENABLED: 'false', OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: 'false' },
+    telemetry: { env: { GOOSE_TELEMETRY_ENABLED: 'false' } },
+    env: { OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: 'false' },
     detail:
-      'Disables usage analytics and message content in traces. Review extensions, session storage and separate trace exporters.',
+      'Opts out of usage analytics. With --privacy, also disables OpenTelemetry export and message capture. Check extensions and stored sessions.',
   },
   qwen: {
     files: ['QWEN.md', ...project],
-    env: {
-      QWEN_TELEMETRY_ENABLED: 'false',
-      QWEN_TELEMETRY_LOG_PROMPTS: 'false',
-      QWEN_TELEMETRY_INCLUDE_SENSITIVE_SPAN_ATTRIBUTES: 'false',
+    telemetry: {
+      env: {
+        QWEN_USAGE_STATISTICS_ENABLED: 'false',
+        QWEN_TELEMETRY_ENABLED: 'false',
+        QWEN_TELEMETRY_LOG_PROMPTS: 'false',
+        QWEN_TELEMETRY_INCLUDE_SENSITIVE_SPAN_ATTRIBUTES: 'false',
+      },
     },
     detail:
-      'Disables OpenTelemetry, prompt logging and sensitive span fields. Review custom commands, sessions and delegated tasks.',
+      'Opts out of usage statistics, OpenTelemetry, prompt logging and sensitive span fields. Review custom commands, sessions and delegated tasks.',
   },
   agy: {
     files: ['GEMINI.md', '.agents/rules', '.agent/rules'],
     detail:
-      'Review the account telemetry switch, permission preset, browser access and global hooks shared with other Antigravity surfaces.',
+      'Turn off Enable Telemetry in account settings. Review browser access and global hooks shared with other Antigravity apps.',
   },
   hermes: {
     files: [...project, 'SOUL.md', '.cursorrules', 'CLAUDE.md'],
@@ -81,6 +110,7 @@ export const profiles = {
       'Check profile memory, scheduled tasks and gateway recipients. Gateway ID redaction is limited to certain channels.',
   },
   openclaw: {
+    telemetry: { env: { DO_NOT_TRACK: '1', CLAWHUB_DISABLE_TELEMETRY: '1' } },
     files: [
       ...project,
       'SOUL.md',
@@ -92,19 +122,19 @@ export const profiles = {
       'BOOTSTRAP.md',
     ],
     detail:
-      'Review gateway access, memory, raw logs and session archives. Diagnostic redaction leaves stored transcripts and model inputs separate.',
+      'Opts out of feature statistics, installation counts and ClawHub reporting. With --privacy, also requests no OpenTelemetry export. Updates still run. Configure existing gateways separately.',
   },
   cline: {
     files: [...project, '.clinerules'],
-    env: { CLINE_TELEMETRY_DISABLED: '1' },
+    telemetry: { env: { CLINE_TELEMETRY_DISABLED: '1' } },
     detail:
       'Requests the Cline telemetry opt-out. Review .clineignore, included context, task history, the selected provider and auto-approval settings.',
   },
   kilo: {
     files: [...project, '.kilocoderules', '.kilocode/rules'],
-    env: { KILO_TELEMETRY_LEVEL: 'off' },
+    telemetry: { env: { KILO_TELEMETRY_LEVEL: 'off' } },
     detail:
-      'Disables product telemetry. Check custom OpenTelemetry exports, sessions and crash reports separately.',
+      'Opts out of product telemetry. With --privacy, also removes inherited OTLP destinations. Review Desktop crash reporting separately.',
   },
 }
 
@@ -115,7 +145,7 @@ export const editorPrivacy = {
   'Cursor editor':
     'Review Privacy Mode, indexing exclusions and project rules. Check terminal and MCP access separately.',
   'VS Code · Copilot, Cline, Continue':
-    'Check Copilot telemetry content and identity capture, Cline file permissions and Continue telemetry and model providers separately.',
+    'Set telemetry.telemetryLevel to off. Check Copilot content capture, Cline and Continue telemetry and model providers separately.',
   Windsurf: 'Review .codeiumignore, workspace rules, Cascade memories and tool approvals.',
   'ChatGPT Desktop':
     'Check connected apps, Data Controls and memory. On macOS, review Work with Apps and Accessibility permissions.',
@@ -132,7 +162,7 @@ export function privacyHint(id) {
   const profile = profiles[id]
   if (!profile) return editorPrivacy[id]
   return (
-    (profile.env || profile.args ? 'Launch settings · ' : 'Launch checks only. ') +
+    (profile.telemetry ? 'Sleek launch · ' : 'No automatic product telemetry switch. ') +
     profile.detail +
     (Object.hasOwn(promptEvents, id)
       ? ' For ongoing prompt checks, run sleek privacy install ' + id + ' and review the hook.'

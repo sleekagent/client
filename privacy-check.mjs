@@ -3,7 +3,7 @@ import { join, dirname } from 'node:path'
 import { findings } from './private-text.mjs'
 import { agents } from './agents.mjs'
 import { profiles, editorPrivacy, privacyHint } from './privacy-profiles.mjs'
-import { managePrivacy } from './hooks.mjs'
+import { geminiTelemetry, managePrivacy } from './hooks.mjs'
 import { readText } from './privacy-input.mjs'
 
 function validate(id) {
@@ -84,6 +84,8 @@ export function preflight(id, args = [], cwd = process.cwd()) {
 
 export function privacyCommand(args) {
   const [action, id] = args
+  if (args.length === 2 && id === 'gemini' && ['telemetry-off', 'telemetry-status'].includes(action))
+    return geminiTelemetry(action === 'telemetry-off')
   if (args.length === 2 && action === 'check') {
     if (id !== '--stdin') return preflight(id)
     let input
@@ -102,6 +104,7 @@ export function privacyCommand(args) {
     if (action) validate(action)
     const selected = action ? [action] : Object.keys(agents)
     return [
+      'Sleek launch requests supported product telemetry opt-outs. Existing apps, managed settings and provider records are separate.',
       'sleek launch --privacy <app> checks arguments and selected instructions in the current folder before startup. It does not inspect later traffic.',
       ...selected.map(
         (key) =>
@@ -111,5 +114,5 @@ export function privacyCommand(args) {
       'Use sleek privacy check <app> or pipe text to sleek privacy check --stdin. For reversible text, use Mask personal details in Desktop.',
     ].join('\n')
   }
-  throw Error('Usage: sleek privacy [app] | check <app or --stdin> | install|status|uninstall <app>')
+  throw Error('Usage: sleek privacy [app] | check <app or --stdin> | install|status|uninstall <app> | telemetry-off|telemetry-status gemini')
 }
