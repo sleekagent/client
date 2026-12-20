@@ -8,10 +8,13 @@ import { select, config, hosts } from './config.mjs'
 
 async function main() {
   const [command, ...args] = process.argv.slice(2)
-  const tun = args.includes('--tun')
-  const files = args.filter((a) => a !== '--tun')
-  if (!['routes', 'check', 'start'].includes(command) || files.length > 1) {
-    throw new Error('Usage: sleek routes|check|start [profile.json] [--tun]')
+  const tun = !args.includes('--relay')
+  const files = args.filter((a) => a !== '--tun' && a !== '--relay')
+  if (command === 'router') {
+    if (tun || files.length !== 2 || args.includes('--tun'))
+      throw new Error('Usage: sleek router profile.json output.yaml --relay')
+  } else if (!['routes', 'check', 'start'].includes(command) || files.length > 1) {
+    throw new Error('Usage: sleek routes|check|start [profile.json] [--relay]')
   }
   const profile = files.length
     ? JSON.parse(readFileSync(files[0], 'utf8'))
@@ -28,6 +31,11 @@ async function main() {
   if (!stat.isFile() || stat.size > 65536 || (process.platform !== 'win32' && stat.mode & 0o077))
     throw new Error('Use a private file readable only by you (chmod 600).')
   const options = config(profile, readGateways(readFileSync(secret, 'utf8')), tun)
+  if (command === 'router') {
+    writeFileSync(files[1], JSON.stringify(options), {flag:'wx', mode:0o600})
+    console.log('Private router config written. Keep this file secret.')
+    return
+  }
   const dir = mkdtempSync(join(tmpdir(), 'sleek-'))
   try {
     const path = join(dir, 'config.yaml')
@@ -36,7 +44,7 @@ async function main() {
     if (command === 'check') flags.push('-t')
     else
       console.log(
-        tun ? 'Experimental TUN requested' : 'Local proxy requested on http://127.0.0.1:17890',
+        tun ? 'Automatic TUN requested' : 'Local proxy requested on http://127.0.0.1:17890',
       )
     const env = { ...process.env }
     for (const key of Object.keys(env)) if (key.startsWith('SLEEK_')) delete env[key]

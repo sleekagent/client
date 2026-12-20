@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'"><title>Sleek Agent</title><link rel="stylesheet" href="style.css"><body>
+<header><b><i>↗</i> Sleek Agent</b><small>DESKTOP BETA</small></header>
+<main><section><small>01 &nbsp; / &nbsp; THIS COMPUTER</small><h1>Route your AI tools.</h1>
+<p id="status" role="status">Disconnected</p>
+<fieldset><div class="row"><strong>Private gateway</strong><button id="choose">Import gateway</button></div><p id="name">Select an AmneziaWG .conf or gateway JSON file.</p>
+<label>Protocol<select id="protocol"><option value="amneziawg">AmneziaWG</option><option value="vless">VLESS over TLS</option><option value="auto">Automatic fallback</option></select></label>
+<hr><div class="row"><strong>Selected services</strong><button id="routes">Import choices</button></div>
+<label>Anthropic API<input type="checkbox" checked id="anthropic"></label><label>OpenAI API<input type="checkbox" checked id="openai"></label>
+<hr><label>Manual HTTP / SOCKS relay<input id="relay" type="checkbox"></label></fieldset>
+<p id="hint">Automatic routing uses the system TUN interface. OS permissions required. Other destinations go direct.</p>
+<button hidden id="copy">Copy proxy address</button><button id="start">Start routing</button></section>
+<aside><small>02 &nbsp; / &nbsp; OTHER DEVICES</small><h2>Take your rules with you.</h2><p>Scan to open a public rule file. Your private gateway stays on this computer.</p>
+<select id="device" aria-label="Other client"><option>Shadowrocket</option><option>Surge</option><option>sing-box</option><option>Mihomo</option><option>OpenWrt</option><option>OPNsense</option></select>
+<img id="qr" alt="QR code for selected public routing rules"><p id="help"></p><button id="share">Copy rule URL</button></aside></main>
+<script src="ui.js"></script></body></html>

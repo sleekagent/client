@@ -14,12 +14,12 @@ export function select(input) {
   return [...new Set(services)]
 }
 
-export function config(profile, privateProfile, tun = false) {
+export function config(profile, privateProfile, tun = true) {
   const services = select(profile)
   return {
     mode: 'rule',
     'log-level': 'warning',
-    'mixed-port': 17890,
+    ...(tun ? {} : {'mixed-port': 17890}),
     'allow-lan': false,
     'bind-address': '127.0.0.1',
     ...upstream(profile.protocol, privateProfile),

@@ -17,7 +17,7 @@ test('defaults to AmneziaWG, selected exact domains only', () => {
   const c = config({ services: ['anthropic'] }, sample)
   assert.deepEqual(c.rules, ['DOMAIN,api.anthropic.com,Agent', 'MATCH,DIRECT'])
   assert.equal(c['allow-lan'], false)
-  assert.equal(c.tun.enable, false)
+  assert.equal(c.tun.enable, true)
   assert.equal(c.proxies[0].type, 'wireguard')
   assert.equal(c.proxies[0]['amnezia-wg-option'].version, 3)
   assert.equal(c.proxies.length, 1)
@@ -66,4 +66,10 @@ test('imports a single AmneziaWG peer without running native config hooks', asyn
   assert.throws(() => readGateways(data + '\n[Peer]'))
   assert.throws(() => readGateways(data + '\nPostUp = ignored'))
   assert.throws(() => readGateways(data.replace('0.0.0.0/0', '10.1.0.0/16')))
+})
+test('automatic routes have no proxy listener and manual has no tun',()=>{
+ const p={services:['openai']}
+ assert.equal(config(p,sample).tun.enable,true)
+ assert.equal(config(p,sample)['mixed-port'],undefined)
+ assert.equal(config(p,sample,false)['mixed-port'],17890)
 })

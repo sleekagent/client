@@ -1,6 +1,25 @@
 # Sleek Agent
 
-A small command-line client for local AI tools. The client builds a scoped profile and runs the separately installed [Mihomo engine](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.35). The default is [AmneziaWG](https://docs.amnezia.org/documentation/amnezia-wg/). VLESS over TCP with verified TLS is an optional Xray-compatible path.
+Desktop and command-line clients for local AI tools. The client builds a scoped profile and runs the separately installed [Mihomo engine](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.35). The default is [AmneziaWG](https://docs.amnezia.org/documentation/amnezia-wg/). VLESS over TCP with verified TLS is an optional Xray-compatible path.
+
+## Desktop beta
+
+Use Node 24. Install Mihomo 1.19.35 separately at ~/.config/sleekagent/bin/mihomo (mihomo.exe on Windows). From this folder run `npm ci` then `npm run desktop`. Run `npm run bundle` to produce a local application for your current platform. Mac arm64 has been exercised. Windows and Linux builds need platform testing. Keep the GUI unprivileged.
+
+Import your gateway and optionally a website route selection. The app holds gateway data in the main process. Scanning a QR code transfers a public rule URL only. Install a compatible client and your own gateway separately on the destination. [Mobile and router setup](https://github.com/sleekagent/configs).
+
+Automatic mode asks the operating system for a TUN device and route changes. No local HTTP or SOCKS port is configured. This mode requires an appropriately authorized core and is experimental. It uses hostname metadata to select API connections. Encrypted hostnames or direct IP use can prevent matches. If TUN access is unavailable, choose manual relay mode. Never run the GUI as root.
+
+## Optional manual relay
+
+Select Manual HTTP / SOCKS relay in the GUI or use `node sleek.mjs start example.json --relay`. This switches TUN off and starts one loopback listener. Use one of these options in the agent environment. Do not set them system-wide.
+
+```sh
+HTTP_PROXY=http://127.0.0.1:17890 HTTPS_PROXY=http://127.0.0.1:17890 your-agent
+ALL_PROXY=socks5h://127.0.0.1:17890 your-agent
+```
+
+HTTPS uses CONNECT. The relay does not decrypt TLS. Selected hosts use the configured upstream. Other destinations are direct. Local processes can use this port while active. Use a single-user machine. Stop the relay when finished.
 
 ## Try it
 
@@ -15,8 +34,6 @@ node sleek.mjs check example.json
 node sleek.mjs start example.json
 ```
 
-Set the proxy for the agent process only, for example `HTTPS_PROXY=http://127.0.0.1:17890 your-agent`. Check that your agent honors this setting for streaming and child processes. Other software keeps using its ordinary network. The local listener has no authentication. Run it on a trusted single-user machine. Stop with Ctrl+C.
-
 ## Two separate files
 
 - **Route selection** · [example.json](example.json) accepts services anthropic and openai. Set protocol to amneziawg (default), vless or auto. Incoming route files cannot select an arbitrary remote address, add hosts, enable TUN or supply credentials. Only the two API hostnames shown by the routes command are covered. Hosted chat and browser authentication may use different domains.
@@ -28,6 +45,10 @@ For vless, supply server, port, uuid and optionally servername for the verified 
 
 ## Reliability boundaries
 
-No direct choice exists inside the fallback group. Missing domains, unsupported clients, IP literals, DNS and a stopped local proxy can still change how a request leaves the device. Do not treat this as a kill switch. The experimental --tun option asks Mihomo to change system routes and inspect host metadata. It requires OS privileges and has only been syntax checked. Leave it off for agent-only use. A private temporary directory holds a generated config while the process runs. An abrupt kill can leave it behind.
+No direct choice exists inside the fallback group. Missing domains, unsupported clients, IP literals, DNS and a stopped local proxy can still change how a request leaves the device. Do not treat this as a kill switch. The default automatic mode asks Mihomo to change system routes and inspect host metadata. It requires OS privileges and has only been syntax checked. Choose --relay for per-agent operation. A private temporary directory holds a generated config while the process runs. An abrupt kill can leave it behind.
 
 Checked with Mihomo 1.19.35 on macOS arm64. Synthetic tests checked configuration parsing and loopback routing, without a production gateway. Real connectivity, throughput and availability on any particular network remain unverified. No third-party client code or binaries are distributed here. Use only on networks and services you are authorized to access.
+
+## Optional router relay
+
+On a trusted workstation, set SLEEK_GATEWAYS as above. Run `node sleek.mjs router example.json /private/path/config.yaml --relay`. This creates a new file containing credentials. Protect it like the gateway file. Transfer it privately to a router with compatible Mihomo, restrict read permissions, validate with `mihomo -t -f /private/path/config.yaml`, then run the core with that file. The export has no automatic routing. Only processes on the router can reach this listener. For another machine use authenticated SSH local forwarding to router loopback if supported. Never open port 17890 on the WAN. Stop Mihomo and securely remove obsolete configs when finished. Native router policy routing is a separate option.

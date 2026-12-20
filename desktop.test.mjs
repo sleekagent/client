@@ -1,0 +1,1 @@
+import {target} from './desktop/targets.mjs'; import assert from 'node:assert/strict'; assert.match(target('Shadowrocket',['openai']).url,/openai.conf$/); assert.throws(()=>target('bad',['openai'])); assert.throws(()=>target('Surge',['bad']))

@@ -5,3 +5,6 @@ node_modules/
 output/
 gateways.json
 *.conf
+
+release/
+*.local

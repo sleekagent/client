@@ -1,8 +1,24 @@
 {
-  "name":"@sleekagent/client",
-  "version":"0.1.0",
-  "private":true,
-  "engines":{"node":">=24"},
-  "bin":{"sleek":"./sleek.mjs"},
-  "scripts":{"test":"node --test"}
+  "name": "@sleekagent/client",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "sleek": "./sleek.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "desktop": "electron .",
+    "bundle": "electron-packager . 'Sleek Agent' --out=release --overwrite --asar --ignore='^/(release|output|.git)(/|$)'"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4"
+  },
+  "main": "desktop/main.mjs"
 }
