@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { providerStatus } from './diagnose.mjs'
+import { prepareHealth } from './path-health.mjs'
 import { attachXray, xrayPair } from './xray.mjs'
 import { loadGateway, trustedEngine, engineEnv } from './managed.mjs'
 import { phoneProfile } from './phone.mjs'
@@ -24,6 +26,10 @@ import { openPrivacy } from './privacy-server.mjs'
 import { once } from 'node:events'
 async function main() {
   const [command, ...args] = process.argv.slice(2)
+  if (command === 'diagnose') {
+    if (args.length !== 1) throw Error('Usage: sleek diagnose HTTP_STATUS')
+    return console.log(providerStatus(args[0]))
+  }
   if (command === 'privacy') return console.log(privacyCommand(args))
   if (command === 'clients') return console.log(clientList())
   if (command === 'hooks') return console.log(await manageHooks(args))
@@ -121,13 +127,16 @@ async function main() {
     ? JSON.parse(readFileSync(files[0], 'utf8'))
     : { services: ['anthropic', 'openai'] }
   const services = select(profile)
+  if (!['amneziawg', 'auto', 'vless', 'reality'].includes(profile.protocol ?? 'amneziawg'))
+    throw new Error('Unknown protocol')
+  const secret = process.env.SLEEK_GATEWAYS
+  const lease = command !== 'routes' && secret ? loadGateway(secret) : undefined
+  if (lease?.expires && lease.profile.backupHealthURL && process.platform !== 'win32')
+    profile.protocol ??= 'auto'
   const protocol = profile.protocol ?? 'amneziawg'
-  if (!['amneziawg', 'auto', 'vless', 'reality'].includes(protocol)) throw new Error('Unknown protocol')
   if (command !== 'mobile') for (const rule of routing(services, local)) console.log(rule.replace(/,Agent$/, ' → ' + protocol))
   if (command === 'routes') return
-  const secret = process.env.SLEEK_GATEWAYS
-  if (!secret) throw new Error('Set SLEEK_GATEWAYS to your private gateway file.')
-  const lease = loadGateway(secret)
+  if (!lease) throw new Error('Set SLEEK_GATEWAYS to your private gateway file.')
   lease.check()
   authorize(lease,mode)
   if (lease.expires && ['mobile', 'router'].includes(command))
@@ -164,7 +173,7 @@ async function main() {
     return
   }
   const dir = mkdtempSync(join(tmpdir(), 'sleek-'))
-  let bridge, watchdog, closeRules
+  let bridge, watchdog, closeRules, checks
   try {
     closeRules = await prepareRules(options,dir,services,local.expanded,console.error)
     const core = lease.expires ? trustedEngine(lease, 'mihomo') : 'mihomo'
@@ -173,12 +182,14 @@ async function main() {
       options.proxies.some((p) => p['reality-opts']) ? trustedEngine(lease, 'xray') : undefined,
     )
     lease.check()
+    checks = prepareHealth(options, dir, lease, console.error)
     const path = join(dir, 'config.yaml')
     writeFileSync(path, JSON.stringify(options), { flag: 'wx', mode: 0o600 })
     const flags = ['-d', dir, '-f', path]
     if (command === 'check') flags.push('-t')
     else console.log(tun ? 'Automatic TUN requested' : 'Local proxy requested on http://127.0.0.1:17890')
     const child = spawn(core, flags, { stdio: lease.expires ? 'ignore' : 'inherit', env: engineEnv() })
+    if (command === 'start') checks?.start()
     watchdog = setInterval(() => {
       try {
         lease.check()
@@ -194,6 +205,7 @@ async function main() {
       child.on('close', (code, signal) => resolve(code ?? (signal === 'SIGINT' ? 130 : 1)))
     })
   } finally {
+    checks?.stop()
     closeRules?.()
     clearInterval(watchdog)
     bridge?.kill()

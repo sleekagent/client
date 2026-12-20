@@ -30,3 +30,12 @@ Private sing-box exports require a personal REALITY gateway and a choices file w
 
 The [native pilot](mobile/README.md) uses AmneziaWG. Personal iOS has no arbitrary app picker. Validate real traffic, DNS, IPv6, large route sets and network changes on devices before distribution.
 
+## Managed gateway availability
+
+On macOS and Linux a signed profile with both healthURL and backupHealthURL defaults to Auto when selected. The CLI honors a protocol chosen in the local settings. The operator pin must match both HTTPS destinations. Windows users can select an individual transport. Existing single-site profiles retain their earlier behavior.
+
+In Auto, both gateways check both operator sites. A successful check requires HTTP 204. The client keeps a working route when the other recovers, and switches new connections when only the other works. If neither verifies, it reports the failure and retries the protected paths. The selector contains no direct option. Normal split-routing choices still apply. A broken stream may need the user to resume it. The client never replays a submitted request. The probes reveal their timing and gateway exit IP to the operator sites.
+
+Use `node sleek.mjs diagnose 403` with an observed HTTP status for offline guidance. This command makes no request and needs no account data.
+
+For an optional second public catalog source, install `~/.config/sleekagent/feed-mirror.json` containing an object such as `{"origin":"https://mirror.example.test"}`. Use an operator-approved origin with no path or trailing slash. Both sources see a catalog request and its source IP. Requests carry no subscription or gateway secrets. Remove the file to return to the primary alone. New downloads require a valid signature and an issue date within the last 30 days. On failure the client retains verified rules, including the bundled copy if needed. The catalog cannot extend a lease or replace a gateway. Country snapshots use their existing pinned URLs.

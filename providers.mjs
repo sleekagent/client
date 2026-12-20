@@ -1,6 +1,6 @@
 import { countries, countryCode } from './country.mjs'
 import { createHash, verify, randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, renameSync, rmSync, openSync, closeSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -50,8 +50,8 @@ function replace(path, bytes) {
     rmSync(tmp, { force: true })
   }
 }
-async function download(url, max, signal) {
-  const res = await fetch(url, {redirect:'error', signal})
+async function download(url, max, signal, send = fetch) {
+  const res = await send(url, {redirect:'error', signal})
   if (!res.ok) throw Error('Rule download failed.')
   const chunks = []
   for await (const chunk of res.body) {
@@ -60,18 +60,58 @@ async function download(url, max, signal) {
   }
   return Buffer.concat(chunks)
 }
-export async function refreshFeed(signal, dir = cache) {
-  const raw = await download(feedRoot + 'providers.signed.json', 65536, signal)
-  const next = verified(raw)
-  const last = currentFeed(dir)
-  if (next.revision < last.revision ||
-      (next.revision === last.revision && JSON.stringify(next) !== JSON.stringify(last)))
-    throw Error('Stale provider revision.')
-  if (next.revision > last.revision) {
-    mkdirSync(dir, {recursive:true, mode:0o700})
-    replace(join(dir, 'providers.json'), raw)
+// The optional mirror is installed locally, never supplied by a subscription.
+// Only the credential-free public envelope is fetched from either origin.
+function mirrorOrigin() {
+  try {
+    const path = join(homedir(), '.config/sleekagent/feed-mirror.json')
+    const {origin} = JSON.parse(readFileSync(path, 'utf8'))
+    sources(origin)
+    return origin
+  } catch { return undefined }
+}
+export function sources(origin) {
+  const urls = [feedRoot + 'providers.signed.json']
+  if (origin !== undefined) {
+    const url = new URL(origin)
+    if (url.protocol !== 'https:' || url.origin !== origin || !exactHost(url.hostname) ||
+        url.hostname === new URL(feedRoot).hostname) throw Error('Invalid rule mirror.')
+    urls.push(origin + '/rules/providers.signed.json')
+  }
+  return urls
+}
+export function newestFeed(candidates, last, now = Date.now()) {
+  const ordered = candidates.filter(({data}) =>
+    Date.parse(data.issued) + 30 * 86400000 > now && data.revision >= last.revision)
+    .sort((a,b) => b.data.revision - a.data.revision)
+  if (!ordered.length) throw Error('No current signed provider list.')
+  const next = ordered[0]
+  for (const data of [last, ...ordered.map(c => c.data)]) {
+    if (data.revision === next.data.revision && JSON.stringify(data) !== JSON.stringify(next.data))
+      throw Error('Conflicting provider revision.')
   }
   return next
+}
+export async function refreshFeed(signal, dir = cache, origin = mirrorOrigin(), send = fetch) {
+  const results = await Promise.allSettled(sources(origin).map(async url => {
+    const raw = await download(url, 65536, signal, send)
+    return { raw, data: verified(raw) }
+  }))
+  const candidates = results.filter(r => r.status === 'fulfilled').map(r => r.value)
+  if (!candidates.length) throw Error('Rule update unavailable.')
+  mkdirSync(dir, {recursive:true, mode:0o700})
+  // Another CLI or desktop process may have committed a newer revision in flight.
+  const lock = join(dir, 'providers.lock')
+  const fd = openSync(lock, 'wx', 0o600)
+  try {
+    const last = currentFeed(dir)
+    const { data, raw } = newestFeed(candidates, last)
+    if (data.revision > last.revision) replace(join(dir, 'providers.json'), raw)
+    return data
+  } finally {
+    closeSync(fd)
+    rmSync(lock, {force:true})
+  }
 }
 
 // Immutable, format-specific snapshots. Do not grant a third party a mutable DIRECT rule.

@@ -15,6 +15,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { isIPv4 } from 'node:net'
 import { upstream } from './protocols.mjs'
+import { exactHost } from './providers.mjs'
 import { readGateways } from './import.mjs'
 const root = join(homedir(), '.config/sleekagent')
 const pin = join(root, 'operator.json'),
@@ -71,6 +72,23 @@ export function edgeIdentity(profile) {
     r = profile.reality
   return [a.server, a.port, a['public-key'], r.server, r.port, r.servername, r.publicKey]
 }
+// Both health destinations are covered by the signed envelope and the
+// independently installed trust pin. Legacy single-target profiles still load.
+export function validateProfile(profile) {
+  const keys = Object.keys(profile).sort().join()
+  requireValid(['amneziawg,healthURL,reality', 'amneziawg,backupHealthURL,healthURL,reality'].includes(keys))
+  const urls = [profile.healthURL]
+  if (Object.hasOwn(profile, 'backupHealthURL')) urls.push(profile.backupHealthURL)
+  const names = new Set()
+  for (const healthURL of urls) {
+    upstream('auto', { ...profile, healthURL })
+    const url = new URL(healthURL)
+    const name = url.hostname
+    requireValid(typeof healthURL === 'string' && healthURL.length <= 2048 && !/[?#\s]/.test(healthURL) &&
+      exactHost(name) && !names.has(name))
+    names.add(name)
+  }
+}
 export function loadGateway(file) {
   const raw = privateFile(file)
   if (!managedInstall()) {
@@ -113,17 +131,15 @@ export function loadGateway(file) {
       expires > Date.now() &&
       expires - issued <= 86400000,
   )
-  requireValid(Object.keys(profile).sort().join() === 'amneziawg,healthURL,reality')
-  upstream('auto', profile)
+  validateProfile(profile)
   requireValid(
     profile.healthURL === trust.healthURL &&
+      profile.backupHealthURL === trust.backupHealthURL &&
       publicEndpoint(profile.reality.server) &&
       publicEndpoint(profile.amneziawg.server) &&
       profile.amneziawg.server !== profile.reality.server,
   )
   requireValid(JSON.stringify(edgeIdentity(profile)) === JSON.stringify(trust.endpoints))
-  const hostname = new URL(profile.healthURL).hostname
-  requireValid(hostname.includes('.') && /^[a-z0-9.-]+$/i.test(hostname) && !isIPv4(hostname))
   const digest = createHash('sha256').update(bytes).digest('hex')
   const lock = state + '.lock'
   let committed = false

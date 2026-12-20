@@ -2,6 +2,7 @@ import { appBundle, authorize } from '../config.mjs'
 import { locate, countries, countryCode } from '../country.mjs'
 import { prepareRules } from '../providers.mjs'
 const chosenApps = new Set()
+import { prepareHealth } from '../path-health.mjs'
 import { verifyRelay } from './health.mjs'
 import { attachXray } from '../xray.mjs'
 import { pair, pilotConfig, probe } from './pilot.mjs'
@@ -114,7 +115,7 @@ async function handle(e, op, input) {
         pilot = false
         lease = loaded
         privateData = g
-        return basename(file)
+        return {name:basename(file), automatic:Boolean(loaded.expires && g.backupHealthURL && process.platform !== 'win32')}
       }
       const p = JSON.parse(readFileSync(file, 'utf8'))
       if (!['amneziawg', 'auto', 'vless', 'reality'].includes(p.protocol || 'amneziawg')) throw Error()
@@ -152,7 +153,7 @@ async function handle(e, op, input) {
   lease?.check()
   const folder = mkdtempSync(join(tmpdir(), 'sleek-desktop-'))
   const file = join(folder, 'config.yaml')
-  let bridge, closeRules
+  let bridge, closeRules, checks
   starting = true
   try {
     if (!pilot) closeRules = await prepareRules(cfg,folder,input.services,local.expanded,
@@ -163,7 +164,8 @@ async function handle(e, op, input) {
       cfg.proxies.some((p) => p['reality-opts']) ? trustedEngine(lease, 'xray') : undefined,
     )
     lease?.check()
-    const health = lease?.expires && input.relay ? privateData.healthURL : null
+    checks = prepareHealth(cfg, folder, lease, report)
+    const health = !checks && lease?.expires && input.relay ? privateData.healthURL : null
     if (health) {
       const rule = 'DOMAIN,' + new URL(health).hostname
       cfg.rules.unshift(rule + ',Agent', rule + ',REJECT')
@@ -233,6 +235,11 @@ async function handle(e, op, input) {
           verify()
           return
         }
+        if (checks) {
+          report('Checking both gateways…')
+          checks.start()
+          return
+        }
         if (health) {
           report('Checking gateway…')
           monitor()
@@ -257,6 +264,7 @@ async function handle(e, op, input) {
       }
     }, 10000)
     proc.once('close', () => {
+      checks?.stop()
       closeRules?.()
       clearTimeout(heartbeat)
       clearTimeout(timer)
@@ -274,6 +282,7 @@ async function handle(e, op, input) {
       if (!win || win.isDestroyed()) app.quit()
     })
   } catch {
+    checks?.stop()
     closeRules?.()
     bridge?.kill()
     rmSync(folder, { recursive: true, force: true })

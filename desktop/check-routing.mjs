@@ -15,7 +15,7 @@ try {
       if(op==='routing-options') return {mac:true,countries:codes}
       if(op==='clients') return {agents:{},guides:{}}
       if(op==='share') return {qr:'',help:''}
-      if(op==='choose') return 'test'
+      if(op==='choose') return {name:'test',automatic:true}
       if(op==='locate') {window.lookups++;return window.code}
       if(op==='start') window.starts.push(input)
     }}
@@ -25,6 +25,7 @@ try {
     const byId=id=>document.getElementById(id)
     const click=id=>document.onclick({target:byId(id)})
     await click('choose')
+    if(byId('protocol').value!=='auto' || byId('name').textContent!=='test') throw Error('Dual profile not selected')
     let prompts=0
     window.confirm=()=>{prompts++;return window.accept}
     for(const [country,detected,accept] of [['ask','CN',true],['ask','US',false],['ask',null,false],['','US',true],['CN','US',false]]) {

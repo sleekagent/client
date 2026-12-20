@@ -47,7 +47,7 @@ type stream struct {
 	endpoint atomic.Pointer[string]
 }
 
-var routePattern = regexp.MustCompile(`^([0-9.]+):([0-9]{5}),([a-zA-Z0-9.-]{1,253}),([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}),([0-9.]+):([0-9]{5})$`)
+var routePattern = regexp.MustCompile(`^([0-9.]+):(443|[0-9]{5}),([a-zA-Z0-9.-]{1,253}),([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}),([0-9.]+):([0-9]{5})$`)
 
 func newCarrier(config string) (*carrier, string) {
 	b := &carrier{StdNetBind: conn.NewStdNetBind().(*conn.StdNetBind)}
@@ -101,7 +101,7 @@ func newCarrier(config string) (*carrier, string) {
 	dest, d := netip.ParseAddr(m[5])
 	port, _ := strconv.Atoi(m[2])
 	udp, _ := strconv.Atoi(m[6])
-	if e != nil || d != nil || !ip.Is4() || !dest.Is4() || !ip.IsGlobalUnicast() || !dest.IsGlobalUnicast() || ip.IsPrivate() || dest.IsPrivate() || port < 20000 || port > 29999 || udp < 20000 || udp > 29999 || !strings.Contains(m[3], ".") || net.ParseIP(m[3]) != nil {
+	if e != nil || d != nil || !ip.Is4() || !dest.Is4() || !ip.IsGlobalUnicast() || !dest.IsGlobalUnicast() || ip.IsPrivate() || dest.IsPrivate() || (port != 443 && (port < 20000 || port > 29999)) || udp < 20000 || udp > 29999 || !strings.Contains(m[3], ".") || net.ParseIP(m[3]) != nil {
 		return b, "invalid=1\n"
 	}
 	id, _ := hex.DecodeString(strings.ReplaceAll(m[4], "-", ""))

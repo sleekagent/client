@@ -5,12 +5,13 @@
   font-display: swap;
 }
 :root {
-  --ink: #0a1939;
-  --blue: #204aec;
-  --muted: #51637d;
-  --line: #dfe6f2;
-  --soft: #eef4ff;
-  --green: #007454;
+  color-scheme: light;
+  --ink: #09152b;
+  --blue: #1e47e6;
+  --muted: #4a5c78;
+  --line: #d8e1f0;
+  --soft: #eef3fb;
+  --green: #047253;
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -25,7 +26,7 @@ main { display: grid; grid-template-columns: 1.22fr 1fr; gap: 20px; padding-bott
 section, aside { border-radius: 20px; background: white; border: 1px solid var(--line); box-shadow: 0 6px 24px #16336906; min-width: 0 }
 .content { padding: 21px 23px }
 .tools { display: grid; gap: 14px; min-width: 0 }
-.sky { background: #dcf0ff url('flight.webp') center / 100% 100% no-repeat; border-radius: 19px 19px 0 0; padding: 24px; min-height: 164px; display: flex; flex-direction: column; justify-content: center }
+.sky { background: linear-gradient(135deg, #09152b, #142f6b); color: #fff; border-radius: 19px 19px 0 0; padding: 24px; min-height: 164px; display: flex; flex-direction: column; justify-content: center }
 h1, h2 { font-size: 21px; line-height: 1.2; margin: 0; letter-spacing: -.8px; font-weight: 750 }
 .sky strong { font-size: clamp(34px, 5vw, 54px); letter-spacing: -.06em; line-height: 1.1; margin: 12px 0 2px; font-variant-numeric: tabular-nums }
 .sky span { font-weight: 560; font-size: 13px }
@@ -107,12 +108,12 @@ nav { display: flex; background: white; border-top: 1px solid var(--line); paddi
 nav button { display: grid; justify-items: center; flex: 1; color: var(--muted); background: transparent; gap: 3px; padding: 5px; font-size: 11px }
 nav svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round }
 nav button[aria-current] { color: var(--blue); background: #f0f5ff }
-.landscape { background: #cfebff url('flight.webp') center / 100% 100%; height: 162px; border-radius: 19px 19px 0 0; padding: 35px 18px }
-.landscape span { font-size: 10px; letter-spacing: 1.5px; font-weight: 800; color: #1b508a }
-.landscape h1 { margin-top: 5px; font-size: 25px; letter-spacing: -1px }
+.landscape { background: radial-gradient(120% 120% at 95% 0%, #1d4ed8 0%, #09152b 72%); color: #fff; height: 162px; border-radius: 19px 19px 0 0; padding: 35px 18px }
+.landscape span { font-size: 10px; letter-spacing: 1.6px; font-weight: 800; color: #7dd3fc }
+.landscape h1 { margin-top: 6px; font-size: 25px; letter-spacing: -0.7px; color: #fff }
 .quick { padding: 0 16px }
-#power { width: 100%; background: #204aec; display: flex; align-items: center; justify-content: center; gap: 9px; color: white; position: relative; margin-top: -19px; height: 46px; font-size: 15px; border-radius: 14px; box-shadow: 0 5px 14px #174fdb32 }
-#power.connected { background: #15264a }
+#power { width: 100%; background: var(--blue); display: flex; align-items: center; justify-content: center; gap: 9px; color: white; position: relative; margin-top: -19px; height: 46px; font-size: 15px; border-radius: 14px; box-shadow: 0 6px 18px #1e47e638 }
+#power.connected { background: var(--green) }
 .shortcut { display: flex; width: 100%; align-items: center; background: white; color: var(--ink); padding: 19px 0; gap: 10px; text-align: left }
 .shortcut b { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 550 }
 .shortcut::after { content: ''; width: 6px; height: 6px; border: solid #7385a4; border-width: 2px 2px 0 0; transform: rotate(45deg); margin-right: 3px }
@@ -138,9 +139,9 @@ h2 { font-size: 17px }
 #selectedApps button { flex-shrink: 0 }
 @media(max-width: 365px) { .landscape h1 { font-size: 21px } .saverRow .icon { display: none } }
 
-#savings .sky { background: linear-gradient(115deg, #e7f4ff, #ceeaff); min-height: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 15px }
-#savings .sky h1 { grid-column: 1 / -1 }
-#savings .sky span { margin-top: 6px; font-weight: 600; color: #25486f }
+#savings .sky { background: linear-gradient(135deg, #09152b, #153478); color: #fff; min-height: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 15px }
+#savings .sky h1 { grid-column: 1 / -1; color: #fff }
+#savings .sky span { margin-top: 6px; font-weight: 600; color: #93c5fd }
 #savings .sky strong { font-size: 27px }
 #comparison { margin-bottom: 8px }
 #saverNotice { position: sticky; bottom: 0 }

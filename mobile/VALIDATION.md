@@ -23,3 +23,7 @@ Record platform, build, scenario, result and sanitized report. Never request raw
 
 
 Additional managed enrollment cases include simultaneous redemption of a one-time code, expired pairing, revoked bearer with warm cache, stale or unsigned policy, changed exit or region, duplicate generation with different bytes, and replacement of either gateway. Check that both host leases expire after revocation, diagnostic submissions require confirmation and summaries cannot include arbitrary strings. These scenarios remain unexecuted.
+
+## Local prerequisite
+
+With sibling infra and client checkouts and cached Go dependencies, run `sh pilot/test-mobile.sh` from infra. The race-enabled fixture builds the mobile transport source, checks peer identity, port validation and backup preference, then carries a synthetic HTTP request through the second AmneziaWG peer after losing the first path. TCP socket protection is simulated as unavailable. All actual traffic stays in the local fixture. Keep the device, TLS relay, radio handoff and exit verification scenarios above as release gates.

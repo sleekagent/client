@@ -267,7 +267,8 @@ document.onclick = async (e) => {
       pilot = false
       for (const item of ['protocol', 'routes', 'relay', 'command', ...services])
         el(item).disabled = false
-      el('name').textContent = result
+      el('name').textContent = result.name
+      if (result.automatic) el('protocol').value = 'auto'
       el('status').hidden = true
       mode()
       await share()
