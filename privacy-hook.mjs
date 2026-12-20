@@ -6,7 +6,14 @@ import { promptEvents } from './privacy-profiles.mjs'
 const app = process.argv[2]
 function block(reason) {
   if (app === 'agy')
-    return { terminationBehavior: 'terminate', injectSteps: [{ errorMessage: { userMessage: reason } }] }
+    return {
+      terminationBehavior: 'terminate',
+      injectSteps: [
+        {
+          errorMessage: { userMessage: reason + ' Antigravity may already have saved this prompt locally.' },
+        },
+      ],
+    }
   return { decision: app === 'gemini' ? 'deny' : 'block', reason }
 }
 

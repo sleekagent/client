@@ -2,20 +2,33 @@
 
 Reviewed 20 December 2026. The most important thing to inspect is **what gets assembled around the prompt**. During a local Claude Code test, the model endpoint received an email from project instructions even when the submitted prompt was clean and tool results were masked. This is why launch checks include selected instruction files.
 
-Read [account safety and data collection](ACCOUNT-SAFETY.md) for what remains visible, provider rules, routing risks and the local Claude Code and Codex collector tests.
+Read the [six-client review](CLIENT-PRIVACY-REVIEW.md) for desktop scope, version differences and transcript tests. See [account safety and data collection](ACCOUNT-SAFETY.md) for provider rules, routing risks and the local collector tests.
 
 ## Telemetry controls
 
 Every `sleek launch` requests supported client opt-outs, including when using a relay. **Use `--privacy` for additional controls on custom diagnostic exports** and the preflight check. Claude's `--redact` includes its private diagnostic settings but only `--privacy` checks arguments and instruction files. These options do not require Token Saver or a VPN. A native app opened separately uses its own settings.
 
-For Gemini CLI, usage statistics are independent of OpenTelemetry. To persist the opt-out for the current user, run the following commands and restart Gemini CLI.
+### Save or inspect a local opt-out
+
+Use `telemetry-status` to inspect the saved user preferences. To change them, use `telemetry-off` for the desired client where permitted, then restart all clients sharing that profile. Close other settings editors first. No provider login is required.
 
 ```sh
-sleek privacy telemetry-off gemini
+sleek privacy telemetry-status claude
+sleek privacy telemetry-off claude
+sleek privacy telemetry-status codex
+sleek privacy telemetry-off codex
 sleek privacy telemetry-status gemini
+sleek privacy telemetry-off gemini
 ```
 
-The first command sets `privacy.usageStatisticsEnabled`, `telemetry.enabled` and `telemetry.logPrompts` to false in the user settings, using `GEMINI_CLI_HOME` when specified. It preserves other JSON keys. The second command only reads the profile. Neither changes workspace or system settings. To change these preferences again use Gemini's settings. Removing a prompt hook leaves the preference alone.
+| Local user profile | What changes |
+| --- | --- |
+| Claude Code, including local Code sessions using the same profile | In `~/.claude/settings.json` or the selected `CLAUDE_CONFIG_DIR`, sets `env.DISABLE_TELEMETRY` and `env.DISABLE_ERROR_REPORTING` to `"1"` and requests the [diagnostic capture opt-outs](privacy-profiles.mjs). Remote Control may become unavailable. Review inherited variables and desktop diagnostics separately. |
+| Codex, including local app sessions using the same profile | In `~/.codex/config.toml` or the selected `CODEX_HOME`, turns off analytics, prompt and response logging, automatic approval review logging and successful streaming deltas. Sets `otel.tool_result.max_bytes` to zero and the three exporters to `"none"`. Preserves comments, other profiles, history and feedback settings. If a custom exporter table or incompatible layout prevents a safe update, the file is left alone. Review it manually or use `sleek launch --privacy codex` for one process. |
+| Gemini CLI | Sets `privacy.usageStatisticsEnabled`, `telemetry.enabled` and `telemetry.logPrompts` to false in the user settings, using `GEMINI_CLI_HOME` when specified. |
+| Antigravity Desktop and CLI | Turn off **Enable Telemetry** under **Settings → Account**. The choice is saved with the Google account. `sleek privacy telemetry-status agy` explains the manual check. Sleek cannot verify or change this preference. |
+
+Saved preferences survive hook removal. To revert, restore the previous values in the client's settings. The commands never change project configuration, system policy, account data controls or other users’ profiles. A saved value cannot confirm which profile a running app loaded.
 
 Check effective settings after upgrades. Configured collectors may still receive diagnostics on ordinary launches. Private launches of Claude Code, Copilot, Goose, Kilo, OpenClaw and OpenCode omit inherited standard OTLP endpoints and headers and set `OTEL_SDK_DISABLED=true` for the child. Copilot's file destination is removed too. Descendants can inherit the changes. Managed policy, other integrations and previously running daemons need separate checks. Use these options only where authorized. No switch here disables provider security, billing, account verification, update checks or server-side records.
 
@@ -47,7 +60,7 @@ The launch check above is available for **every row**. The middle column lists l
 | App and ID | Additional controls in Sleek | Check separately |
 | --- | --- | --- |
 | Claude Code · `claude` | Opts out of product metrics and error reporting. With `--privacy` or `--redact`, disables feedback and [OpenTelemetry content and exports](https://code.claude.com/docs/en/monitoring-usage), skips the initial Git snapshot and inline file expansion. Remote Control can be affected. | Review [memory, rules and imports](https://code.claude.com/docs/en/memory), [hooks](https://code.claude.com/docs/en/hooks), [data usage](https://code.claude.com/docs/en/data-usage), tool inputs, failed tools and working folder. |
-| Codex CLI · `codex` | Sets `analytics.enabled=false`. With `--privacy`, sets the three log, trace and metrics exporters to `"none"`, disables prompt logging and feedback, and sets `history.persistence="none"`. Optional prompt hook. | Check [exporters and history](https://learn.chatgpt.com/docs/config-file/config-advanced), memory and resumable sessions. For one-shot tasks consider [exec --ephemeral](https://learn.chatgpt.com/docs/non-interactive-mode). [PreModelRequest is diagnostic](https://learn.chatgpt.com/docs/hooks). Concurrent hooks may still receive the original prompt. |
+| Codex CLI · `codex` | Sets `analytics.enabled=false`. With `--privacy`, sets the three log, trace and metrics exporters to `"none"`, limits logged content, disables feedback and sets `history.persistence="none"`. Optional prompt hook. | Check [exporters and history](https://learn.chatgpt.com/docs/config-file/config-advanced), memory and resumable sessions. For one-shot tasks consider [exec --ephemeral](https://learn.chatgpt.com/docs/non-interactive-mode). [PreModelRequest is diagnostic](https://learn.chatgpt.com/docs/hooks). Concurrent hooks may still receive the original prompt. |
 | Gemini CLI · `gemini` | Requests no [telemetry or prompt logging](https://geminicli.com/docs/cli/telemetry/). Use `sleek privacy telemetry-off gemini` for the separate persistent opt-out. Optional prompt hook. | [Usage statistics](https://geminicli.com/docs/reference/configuration/) have their own switch, `privacy.usageStatisticsEnabled`. Inspect [GEMINI.md imports](https://geminicli.com/docs/cli/gemini-md/), memory, extensions and temporary tool output. |
 | OpenCode · `opencode` | With `--privacy`, removes inherited [trace and log destinations](https://opencode.ai/docs/troubleshooting/). | Check global and ancestor [instructions](https://opencode.ai/docs/instructions/), [server plugins](https://opencode.ai/docs/build/plugins/server/), sharing and [trace destinations](https://opencode.ai/docs/troubleshooting/). Recheck plugin APIs on upgrades. |
 | GitHub Copilot CLI · `copilot` | Passes [--disable-client-telemetry](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/configure-copilot-cli). | With `--privacy`, Sleek also disables [CLI trace and content options](https://docs.github.com/en/copilot/reference/enterprise-administrators/opentelemetry-reference). Server-side activity is separate. Review trusted directories, allowed URLs and [hook semantics](https://docs.github.com/en/copilot/reference/hooks-reference). A transformed-prompt rewrite cannot block a turn. |
@@ -85,8 +98,9 @@ Use the local draft tool for all of these. A CLI launch option does not change a
 
 | Client | Review before sharing a workspace |
 | --- | --- |
-| Claude Desktop | Check [local extensions and MCP servers](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop), remote connectors, granted folders and attachments. |
-| Codex app | Check [shared hooks and approvals](https://learn.chatgpt.com/docs/hooks), memory, remote execution and which local profile the app uses. |
+| Claude Desktop | [Local Code sessions](https://code.claude.com/docs/en/desktop) can share settings and hooks with the CLI and load additional desktop MCP servers. Sleek's `--redact` attaches only to one CLI launch. Review Chat, Cowork, remote sessions, [local extensions](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop), permissions and reporting separately. |
+| Codex app | Verify the active local profile, [shared hooks and approvals](https://learn.chatgpt.com/docs/hooks), history, memory and Data Controls. Cloud orchestration does not run local command hooks. |
+| Antigravity Desktop | [Turn off telemetry](https://antigravity.google/docs/settings/) in account settings. Review [shared hooks](https://antigravity.google/docs/hooks/), browser access, permissions and transcripts. Mask before pasting. A rejected prompt appeared in local storage in the CLI test. |
 | Cursor editor | Verify [Privacy Mode](https://cursor.com/security), indexing, project rules and [ignore boundaries](https://cursor.com/docs/context/ignore-files). A terminal or MCP tool can have different file access. |
 | VS Code with Copilot, Cline or Continue | Set [`telemetry.telemetryLevel` to `off`](https://code.visualstudio.com/docs/configure/telemetry). Inspect [content and identity capture](https://code.visualstudio.com/docs/agents/guides/monitoring-agents), [VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks), Cline task context, and [Continue telemetry and provider configuration](https://docs.continue.dev/guides/running-continue-without-internet). Review each extension separately. |
 | Windsurf | Review [Cascade exclusions](https://docs.devin.ai/windsurf/plugins/cascade/cascade-overview), workspace rules, memories, terminal and browser access. |
@@ -106,4 +120,4 @@ Use the local draft tool for all of these. A CLI launch option does not change a
 
 Run `npm test` for the client contracts. With Playwright Chromium installed, run `node desktop/check-privacy.mjs` for the offline renderer. Automated tests use synthetic values, disposable profiles and no provider accounts. They check launch profiles, incomplete reads, non-disclosure in diagnostics, unrelated settings, independent savings toggles, native event contracts and mapping isolation. In a network-restricted macOS fixture, Claude Code 2.1.345 completed a local mock Read, same-file Write, Bash and display round trip with savings enabled. Gemini CLI 0.73.0 and Qwen Code 0.30.6 both produced a Sleek rejection for a synthetic address in headless mode. Client exit status alone was insufficient to identify the rejection.
 
-Claude Code 2.1.345 and Codex CLI 0.179.0 each completed a synthetic [local model and collector test](ACCOUNT-SAFETY.md#reproducible-evidence). Aider 0.86.2 accepted the launch flags for a version check. Codex and Antigravity prompt decisions were tested by invoking the actual installed commands with synthetic hook events. The Desktop renderer was tested headlessly with mock IPC, including draft isolation and expiry. These tests do not validate every native binary, real provider retention, traffic coverage, managed deployments or packaged desktop builds.
+Claude Code 2.1.345 and Codex CLI 0.179.0 each completed a synthetic [local model and collector test](ACCOUNT-SAFETY.md#reproducible-evidence). Aider 0.86.2 accepted the launch flags for a version check. Codex and Antigravity prompt decisions were tested with synthetic hook events. Antigravity CLI 1.6.1 also ran the installed hook during an isolated print request. The Sleek desktop renderer was tested headlessly with mock IPC, including draft isolation and expiry. These tests do not validate every native binary, real provider retention, traffic coverage, managed deployments or signed-in desktop behavior.

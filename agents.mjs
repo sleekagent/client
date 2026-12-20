@@ -18,9 +18,11 @@ export const agents = Object.freeze({
 export const savers = ['claude', 'codex', 'gemini']
 export const guides = {
   'Claude Desktop':
-    'Use an approved desktop network policy or Sleek automatic routing. Claude Code hooks do not apply.',
+    'Check the approved desktop route. Local Code sessions can share CLI hooks. The --redact launch option applies only to that CLI process.',
   'Codex app':
-    'Use automatic routing. For local profiles shared with Codex CLI, review installed hooks in Settings → Hooks.',
+    'Check the approved desktop route. Review trusted hooks for local sessions. Local commands do not cover cloud orchestration.',
+  'Antigravity Desktop':
+    'Check the desktop route separately. The optional sleek privacy install agy hook can also run in the CLI and IDE. Review it in each client.',
   'Cursor editor': 'Set HTTP Proxy in user settings. Restart Cursor and verify Agent separately.',
   'VS Code · Copilot, Cline, Continue':
     'Open user settings and search for HTTP Proxy. Check the extension’s network settings too.',

@@ -49,11 +49,12 @@ If verification or a warning appears, pause automation. Use the official app to 
 
 Run `npm test` from the client repository. The tests cover every launcher, ordinary and privacy launches, relay combinations, unchanged authentication and trust settings, Gemini setup, one-shot process failure, privacy and savings independence and invalid health targets.
 
-On macOS with trusted native executables, run `node check-telemetry.mjs /absolute/path/to/claude /absolute/path/to/codex`. The [isolated check](check-telemetry.mjs) uses synthetic keys, temporary homes, an outbound network sandbox and a local model and collector. It deliberately enables custom reporting in the fixture to verify that the control can receive events.
+On macOS with trusted native executables, run `node check-telemetry.mjs /absolute/path/to/claude /absolute/path/to/codex`. The [isolated check](check-telemetry.mjs) uses synthetic keys, temporary homes, an outbound network sandbox and a local model and collector. It deliberately enables custom reporting in the fixture to verify that the control can receive events. The [six-client review](CLIENT-PRIVACY-REVIEW.md) covers desktop scope, local transcripts and the Antigravity hook.
 
 | Native client | Ordinary Sleek launch with collector configured | Privacy launch | Model result |
 | --- | --- | --- | --- |
 | Claude Code 2.1.345 | Logs and metrics received | No collector requests under `--privacy` or `--redact` | One successful model request in each run. The project directory marker, tool definitions and a metadata object remained visible. |
 | Codex CLI 0.179.0 | Logs, traces and metrics received | No collector requests under `--privacy` | One successful model request in each run. The project directory marker remained visible. |
+| Codex desktop's bundled CLI 0.154.0-alpha.6.2 | Logs and traces received. Metrics arrived only in the separate analytics-enabled control | No collector requests under `--privacy` | The executable completed one local model call in each mode. The desktop UI was not launched. |
 
-Each run also made one bodyless connection request to the fixture. Counts are local observations with these versions and synthetic API configurations. This experiment does not measure all attempted external connections, user subscription sessions, provider-side processing, native desktops, or the likelihood of an account alert. No real provider account was exercised.
+Each model run also made one bodyless connection request to the fixture. Counts are local observations with these versions and synthetic API configurations. This experiment does not measure all attempted external connections, user subscription sessions, provider-side processing, native desktops, or the likelihood of an account alert. No real provider account was exercised.

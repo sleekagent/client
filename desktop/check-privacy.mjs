@@ -85,7 +85,18 @@ try {
   await page.selectOption('#app', 'gemini')
   assert.match(await page.textContent('#privacyHint'), /telemetry-off gemini/)
   await page.selectOption('#app', 'agy')
-  assert.match(await page.textContent('#privacyHint'), /Enable Telemetry/)
+  assert.match(await page.textContent('#privacyHint'), /Enable Telemetry.*blocked prompt.*transcript/)
+  for (const [app, control] of [
+    ['Claude Desktop', /local Code.*telemetry-off claude/],
+    ['Codex app', /telemetry-off codex.*Cloud/],
+    ['Antigravity Desktop', /Settings → Account.*Enable Telemetry/],
+  ]) {
+    await page.selectOption('#app', app)
+    assert.match(await page.textContent('#privacyHint'), control)
+    assert.doesNotMatch(await page.textContent('#clientHint'), /127\.0\.0\.1:17890/)
+    assert.equal(await page.isVisible('#command'), false)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  }
   await page.selectOption('#app', 'codex')
   await page.check('#privacy')
   await page.click('#command')

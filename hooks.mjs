@@ -254,7 +254,9 @@ export function managePrivacy(action, app) {
   const config = settings(app, old, old?.groups ?? groups)
   const name = agents[app] + ' prompt check'
   const moved = old && !isDeepStrictEqual(old.groups, groups)
-  const review = ' Restart the client and ' + (app === 'codex' ? 'review the command in /hooks.' : 'verify that the hook runs.')
+  const review = app === 'agy'
+    ? ' Review the shared hook in Antigravity CLI, Desktop and IDE. Mask before pasting. Blocked prompts can be saved locally.'
+    : ' Restart the client and ' + (app === 'codex' ? 'review the command in /hooks.' : 'verify that the hook runs.')
   if (action === 'status') {
     if (config.blocked || moved || (old && !config.installed)) return name + ' · settings or installation changed, check manually.'
     return name + (old ? ' · configured.' + review : ' · not installed by this launcher.')

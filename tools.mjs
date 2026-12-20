@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { postMatcher } from './privacy.mjs'
 import { agents } from './agents.mjs'
-import { profiles } from './privacy-profiles.mjs'
+import { profiles, codexDiagnostics } from './privacy-profiles.mjs'
 
 export function childEnv(parent = process.env) {
   return Object.fromEntries(Object.entries(parent).filter(([key]) => !/^SLEEK_/i.test(key)))
@@ -40,7 +40,7 @@ function conflicts(command, args, privacy) {
     if (section === 'history') return !field || field === 'persistence'
     return (
       section === 'otel' &&
-      (!field || ['log_user_prompt', 'exporter', 'trace_exporter', 'metrics_exporter'].includes(field))
+      (!field || field === 'tool_result' || Object.hasOwn(codexDiagnostics, field))
     )
   })
 }

@@ -4,6 +4,7 @@ import { findings } from './private-text.mjs'
 import { agents } from './agents.mjs'
 import { profiles, editorPrivacy, privacyHint } from './privacy-profiles.mjs'
 import { geminiTelemetry, managePrivacy } from './hooks.mjs'
+import { userTelemetry } from './user-telemetry.mjs'
 import { readText } from './privacy-input.mjs'
 
 function validate(id) {
@@ -84,8 +85,10 @@ export function preflight(id, args = [], cwd = process.cwd()) {
 
 export function privacyCommand(args) {
   const [action, id] = args
-  if (args.length === 2 && id === 'gemini' && ['telemetry-off', 'telemetry-status'].includes(action))
-    return geminiTelemetry(action === 'telemetry-off')
+  if (args.length === 2 && ['telemetry-off', 'telemetry-status'].includes(action))
+    return id === 'gemini'
+      ? geminiTelemetry(action === 'telemetry-off')
+      : userTelemetry(id, action === 'telemetry-off')
   if (args.length === 2 && action === 'check') {
     if (id !== '--stdin') return preflight(id)
     let input
@@ -110,9 +113,21 @@ export function privacyCommand(args) {
         (key) =>
           agents[key] + ' (' + key + ') · ' + privacyHint(key) + '\n  ' + profiles[key].files.join(', '),
       ),
+      ...selected
+        .filter((key) => ['claude', 'codex', 'gemini'].includes(key))
+        .map(
+          (key) =>
+            'Inspect user preferences with sleek privacy telemetry-status ' +
+            key +
+            '. To persist the opt-out, use sleek privacy telemetry-off ' +
+            key +
+            ' and restart clients sharing the profile.',
+        ),
       ...(action ? [] : Object.entries(editorPrivacy).map(([name, hint]) => name + ' · ' + hint)),
       'Use sleek privacy check <app> or pipe text to sleek privacy check --stdin. For reversible text, use Mask personal details in Desktop.',
     ].join('\n')
   }
-  throw Error('Usage: sleek privacy [app] | check <app or --stdin> | install|status|uninstall <app> | telemetry-off|telemetry-status gemini')
+  throw Error(
+    'Usage: sleek privacy [app] | check <app or --stdin> | install|status|uninstall <app> | telemetry-off|telemetry-status <claude|codex|gemini> | telemetry-status agy',
+  )
 }

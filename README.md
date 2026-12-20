@@ -96,7 +96,7 @@ sleek launch --relay gemini
 sleek launch --relay opencode
 ```
 
-Sleek requests [supported telemetry opt-outs](PRIVACY.md#telemetry-controls) by default for new CLI processes. Add `--privacy` before the app name to check project context and limit custom diagnostics where supported. Gemini usage statistics need a separate user preference. Run `sleek privacy telemetry-off gemini` to set it and `sleek privacy telemetry-status gemini` to inspect it. A provider can still identify the account. Claude Code metrics opt-out may affect Remote Control.
+Sleek requests [supported telemetry opt-outs](PRIVACY.md#telemetry-controls) by default for new CLI processes. Add `--privacy` before the app name to check project context and limit custom diagnostics where supported. Use `sleek privacy telemetry-status codex` to inspect saved preferences and `sleek privacy telemetry-off codex` to persist the opt-out. Substitute `claude` or `gemini` for their profiles. In Antigravity, turn off **Enable Telemetry** in account settings. A provider can still identify the account. Claude Code metrics opt-out may affect Remote Control.
 
 This invokes an installed CLI by name on PATH without a shell. Sleek prepends supported preferences and rejects conflicting telemetry overrides. Use --relay only with your own manual relay already active. The port check confirms a listener, not its identity. Only the child and its descendants inherit the new proxy settings. Existing proxy exceptions still apply. Some apps ignore proxy variables. No authentication or API endpoint is changed. The default routing rules select only the two API hosts. For other providers, set the exact hosts in Advanced. Verify your own region, endpoints and app version. A client may use its own service, ignore proxy environment variables or reuse an existing process with different settings.
 
@@ -105,7 +105,7 @@ This invokes an installed CLI by name on PATH without a shell. Sleek prepends su
 | Claude Code, Codex CLI, Gemini CLI | Launch an installed CLI. Each has its own optional Token Saver adapter below. |
 | OpenCode, Copilot CLI, Cursor Agent CLI, Aider, Goose, Qwen Code, Antigravity CLI, Hermes, OpenClaw, Cline CLI and Kilo Code CLI | Run `sleek clients` for the exact launch command. Sleek can pass proxy settings to the child. Use `sleek save` for manual log cleanup. |
 | Cursor, VS Code with Copilot, Cline or Continue, Windsurf | Start the manual relay, select the editor in Sleek and use the proxy address in the editor’s HTTP proxy settings. Check extension traffic separately. |
-| Claude Desktop, Codex app, ChatGPT Desktop | Use the application’s approved network settings or Sleek automatic routing. The Codex app can review shared local Codex hooks. Claude Code privacy hooks apply only to the CLI. |
+| Claude Desktop, Codex app, ChatGPT Desktop, Antigravity Desktop | Check the approved route for each application. Local Code sessions and Codex can share CLI configuration. Antigravity shares its global hook file. Review [desktop settings and session limits](CLIENT-PRIVACY-REVIEW.md) before relying on a hook. |
 
 For command-line cleanup, pipe diagnostic text into `sleek save`. The filter strips terminal colors and collapses adjacent duplicates, preserving common error lines. It reports bytes removed. It does not intercept agent traffic, estimate bills, persist originals or modify files. Keep your original output and review the result before sharing. The CLI expects bounded input and passes invalid UTF-8 and inputs over 4 MiB through unchanged.
 
