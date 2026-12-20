@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, lstatSync, renameSync, rmSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { agents, savers } from './agents.mjs'
+import { promptEvents } from './privacy-profiles.mjs'
 
 const root = join(homedir(), '.config', 'sleekagent', 'hooks')
 const stateFile = app => join(root, app + '.json')
@@ -15,6 +16,8 @@ function runtimeFile(state) {
 }
 
 function configPath(app) {
+  if (app === 'agy') return join(homedir(), '.gemini', 'config', 'hooks.json')
+  if (app === 'qwen') return join(homedir(), '.qwen', 'settings.json')
   if (app === 'codex') return join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'hooks.json')
   if (app === 'claude') return join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json')
   return join(homedir(), '.gemini', 'settings.json')
@@ -72,13 +75,25 @@ function definition(app) {
   }
 }
 
-function settings(app, state) {
+function settings(app, state, groups = state?.groups ?? definition(app)) {
   const path = configPath(app)
   if (!isAbsolute(path) || (state && state.path !== path)) throw Error('Use the original absolute client config directory.')
   const config = load(path) ?? {}
+  if (app === 'agy') {
+    // Antigravity maps a unique hook name directly to event lists.
+    const key = 'sleek-privacy'
+    return {
+      path, groups, installed: isDeepStrictEqual(config[key], groups),
+      blocked: config[key] !== undefined && !isDeepStrictEqual(config[key], groups),
+      update(install) {
+        if (install) config[key] = groups
+        else delete config[key]
+        store(path, config)
+      },
+    }
+  }
   const hooks = config.hooks ?? {}
   if (typeof hooks !== 'object' || Array.isArray(hooks)) throw Error('Unsupported hooks configuration.')
-  const groups = state?.groups ?? definition(app)
   const entries = Object.entries(groups)
   if (entries.some(([key]) => hooks[key] !== undefined && !Array.isArray(hooks[key])))
     throw Error('Unexpected hook group. Settings left unchanged.')
@@ -198,6 +213,41 @@ export function saverEnabled(app) {
     const state = load(stateFile(app), true)
     return !!state && !state.native && (state.origin ? load(runtimeFile(state), true)?.enabled === true : state.enabled === true)
   } catch { return false }
+}
+
+// Local prompt checks have their own records and never use Token Saver account state.
+export function managePrivacy(action, app) {
+  if (!Object.hasOwn(promptEvents, app) || !['install', 'status', 'uninstall'].includes(action))
+    throw Error('Choose codex, gemini, qwen or agy. For Claude Code use sleek launch --redact claude.')
+  const file = stateFile('privacy-' + app)
+  const old = load(file, true)
+  const script = fileURLToPath(new URL('./privacy-hook.mjs', import.meta.url))
+  const handler = hookCommand(app, script)
+  if (app === 'qwen') handler.onFailure = 'block'
+  const groups = { [promptEvents[app]]: app === 'agy' ? [handler] : { hooks: [handler] } }
+  const config = settings(app, old, old?.groups ?? groups)
+  const name = agents[app] + ' prompt check'
+  const moved = old && !isDeepStrictEqual(old.groups, groups)
+  const review = ' Restart the client and ' + (app === 'codex' ? 'review the command in /hooks.' : 'verify that the hook runs.')
+  if (action === 'status') {
+    if (config.blocked || moved || (old && !config.installed)) return name + ' · settings or installation changed, check manually.'
+    return name + (old ? ' · configured.' + review : ' · not installed by this launcher.')
+  }
+  if (action === 'uninstall') {
+    if (!old) throw Error('No local prompt check installation found.')
+    if (!config.installed) throw Error('Prompt check changed or missing. Review settings before removal.')
+    config.update(false)
+    rmSync(file)
+    return name + ' removed. Restart the client.'
+  }
+  if (config.blocked || moved || (old && !config.installed) || (!old && config.installed))
+    throw Error('Hooks disabled, moved or changed. Inspect your client settings before setup.')
+  if (!old) {
+    store(file, { path:config.path, groups })
+    try { config.update(true) }
+    catch (error) { rmSync(file, { force:true }); throw error }
+  }
+  return name + ' configured for this user profile.' + review + ' Test with demo@example.invalid. Only supported prompt text is checked.'
 }
 
 async function readCode() {

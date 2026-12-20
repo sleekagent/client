@@ -67,11 +67,31 @@
 <hr><label>Manual HTTP / SOCKS relay<input id="relay" type="checkbox"></label></details></fieldset>
 <p hidden id="hint">Automatic routing uses the system TUN interface. OS permissions required. Other destinations go direct.</p>
 <button hidden id="copy">Copy proxy address</button><button hidden id="start">Start routing</button>
+<details id="privateDraft"><summary>Mask personal details</summary>
+<p>Use with any AI app. Check for email, home folders, IPv4 addresses and labeled time zones, user names and host names. Remove passwords and keys first.</p>
+<textarea id="draft" aria-label="Original text" placeholder="Paste text to check on this device" maxlength="150000" autocomplete="off" spellcheck="false"></textarea>
+<div class="row"><button type="button" id="maskDraft" disabled>Mask text</button><button type="button" id="clearDraft" class="link">Clear</button></div>
+<p id="draftStatus" role="status"></p>
+<div id="maskedStep" hidden>
+<textarea id="masked" aria-label="Masked text to review" readonly spellcheck="false"></textarea>
+<button type="button" id="copyMasked">Copy masked text</button>
+<p>Paste the reply below. Only unchanged placeholders from this draft can be restored. Keep the result private.</p>
+<textarea id="reply" aria-label="Reply from your AI app" placeholder="Paste the reply here" maxlength="150000" autocomplete="off" spellcheck="false"></textarea>
+<button type="button" id="restoreReply" disabled>Restore reply locally</button>
+<p id="restoreStatus" role="status"></p>
+<textarea id="restored" aria-label="Private restored reply" readonly hidden spellcheck="false"></textarea>
+</div>
+<p>Editing the original, clearing this draft or 10 minutes of inactivity removes the mapping. The clipboard is separate.</p>
+</details>
+<script type="module" src="privacy.js"></script>
 <details><summary>Launch an agent</summary>
 <label>Application<select id="app"><option value="claude">Claude Code</option></select></label>
 <p id="clientHint"></p>
+<div id="launchChecks"><label>Check before launch<input type="checkbox" id="privacy" aria-describedby="launchHint privacyHint"></label>
+<p id="launchHint">Pauses if arguments or selected instructions in the current folder contain likely personal data or credentials. Later messages and tool results need separate checks.</p></div>
+<p id="privacyHint"></p>
 <div id="redactOptions"><label>Check for personal data<input type="checkbox" id="redact" aria-describedby="redactHint"></label>
-<p id="redactHint">Masks emails, home folders and labeled time zones in supported text results. Restores known values in terminal replies and same-file edits. Matching prompts pause for review. Skips the Git snapshot and optional metrics. Other context can still identify you.</p></div>
+<p id="redactHint">Masks common personal details and withholds text fields with likely credentials in supported results. Restores known values in terminal replies and same-file edits. Matching prompts pause for review. Skips the Git snapshot and optional metrics. Other context can still identify you.</p></div>
 <p>Start routing first. For command-line apps, paste the command in a terminal with the Sleek CLI installed. Default rules cover only the Anthropic and OpenAI APIs. Add other exact hosts in Advanced. Verify your client’s proxy support.</p>
 <button id="command">Copy launch command</button></details>
 </section>

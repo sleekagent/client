@@ -38,6 +38,7 @@ export function clientList() {
         (savers.includes(id) ? '   · optional sleek hooks install ' + id : ''),
     ),
     'Start the local relay first. Proxy support varies. Set exact provider hosts in Advanced or use automatic routing.',
+    'Run sleek privacy for local checks and client-specific privacy settings.',
     'Editor HTTP proxy   http://127.0.0.1:17890',
     ...Object.entries(guides).map(([name, guide]) => name + '   ' + guide),
   ].join('\n')

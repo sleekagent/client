@@ -1,15 +1,35 @@
 import { fileURLToPath } from 'node:url'
 import { postMatcher } from './privacy.mjs'
 import { agents } from './agents.mjs'
+import { profiles } from './privacy-profiles.mjs'
 
 export function childEnv(parent = process.env) {
   return Object.fromEntries(Object.entries(parent).filter(([key]) => !/^SLEEK_/i.test(key)))
 }
 
-export function launchPlan(command, relay, parent = process.env, { redact = false, args = [], socket } = {}) {
+export function launchPlan(
+  command,
+  relay,
+  parent = process.env,
+  { redact = false, privacy = false, args = [], socket } = {},
+) {
   if (typeof command !== 'string' || !Object.hasOwn(agents, command))
     throw Error('Choose an app listed by sleek clients.')
   const env = childEnv(parent)
+  if (privacy) {
+    const profile = profiles[command]
+    if (
+      (['gemini', 'qwen'].includes(command) &&
+        args.some((arg) => /^--(?:telemetry(?:-log-prompts)?|openai-logging)(?:=|$)/.test(arg))) ||
+      (command === 'aider' && args.some((arg) => /^--analytics(?:=|$)/.test(arg))) ||
+      (command === 'copilot' && args.some((arg) => arg.startsWith('--disable-client-telemetry='))) ||
+      (command === 'codex' &&
+        args.some((arg) => /(?:analytics\.enabled|otel\.log_user_prompt|history\.persistence)\s*=/.test(arg)))
+    )
+      throw Error('Conflicting settings. Remove the override when using --privacy.')
+    Object.assign(env, profile.env)
+    if (profile.args) args = [...profile.args, ...args]
+  }
   if (redact) {
     if (command !== 'claude') throw Error('--redact requires Claude Code.')
     const disabled = [env.CLAUDE_CODE_SIMPLE, env.CLAUDE_CODE_SAFE_MODE].some(
@@ -30,13 +50,7 @@ export function launchPlan(command, relay, parent = process.env, { redact = fals
       MessageDisplay: [{ hooks: [hook] }],
     }
     args = ['--settings', JSON.stringify({ hooks }), ...args]
-    Object.assign(env, {
-      SLEEK_COMBINED_HOOK: '1',
-      CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS: '1',
-      CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1',
-      DISABLE_TELEMETRY: '1',
-      DISABLE_ERROR_REPORTING: '1',
-    })
+    Object.assign(env, profiles.claude.env, { SLEEK_COMBINED_HOOK: '1' })
   }
   if (relay) {
     const proxy = 'http://127.0.0.1:17890'

@@ -129,19 +129,36 @@ For account control, sign in, open **AI savings → Set up a client** and use th
 
 Only linking, preference lookup and removal require the account service. The credential stays in the user's private Sleek settings. The service receives no tool input or output through these calls. Local programs running as you can access those files. A client can still send its own data to its provider.
 
+### Local privacy checks for every agent
+
+In Desktop, open **Mask personal details**. Paste a draft, review the masked version and copy it into any chat. Paste the reply back into the same panel to restore exact placeholders locally. **Clear** removes the mapping. Credentials must be removed before masking.
+
+Run `sleek privacy` for all clients or `sleek privacy codex` for one. The following examples check instructions before launch, review a text file without echoing it, and optionally install an independent prompt check.
+
+```sh
+sleek privacy check codex
+sleek privacy check --stdin < draft.txt
+sleek launch --privacy codex
+sleek privacy install codex
+sleek privacy status codex
+sleek privacy uninstall codex
+```
+
+All 14 CLIs accept `--privacy` before the app name. It checks the launch arguments and selected files in the current directory and applies supported session settings. Piped input, future prompts and other context require separate review. For Codex, Gemini, Qwen or Antigravity use `privacy install` with `codex`, `gemini`, `qwen` or `agy` for ongoing prompt checks. Restart the client and review the hook, including in Codex `/hooks`. These checks work independently of savings, routing and account linking. See [agent coverage, setup, sources and limits](PRIVACY.md).
+
 ### Personal data checks for Claude Code
 
 Choose **Check for personal data** in Sleek Desktop, then copy and run the command. The second example assumes your manual relay is running.
 
 ```sh
 sleek launch --redact claude
-sleek launch --relay --redact claude
+sleek launch --relay --privacy --redact claude
 ```
 
 Sleek strips inherited `SLEEK_*` variables including the private gateway path. It sets a non-secret marker for the combined filter. Credentials, provider endpoint, OS time zone and global Claude settings stay unchanged.
 
 - **Prompts.** Claude Code cannot rewrite submitted prompts through a [submission hook](https://code.claude.com/docs/en/hooks#userpromptsubmit). Matching prompts are blocked for review. You can resubmit using the suggested placeholders. The original may still be in local history.
-- **Results.** Successful Bash, PowerShell, text Read, Grep, Glob, Edit and Write results are checked for email addresses, home-directory prefixes and labeled time zones. Path suffixes stay visible. A repeated value uses the same random placeholder in that session. Known time zones are also masked if later shown without the label.
+- **Results.** Successful Bash, PowerShell, text Read, Grep, Glob, Edit and Write results are checked for emails, home-directory prefixes, IPv4 addresses and labeled time zones, user names and host names. A likely credential withholds the whole matching text field without a restoration token. Path suffixes stay visible. A repeated value uses the same random placeholder in that session. Known time zones are also masked if later shown without the label.
 - **Local replies.** [MessageDisplay](https://code.claude.com/docs/en/hooks#messagedisplay) restores known placeholders in terminal replies. Piped output stays masked unless you deliberately add `--restore-output` before `claude`. Restored text can be sensitive. Check before copying, sharing or following links.
 - **Local files.** A text Read makes the values in that file eligible for restoration in a Write or an Edit replacement to the same path. Normal tool permissions still apply. Claude validates Edit search text before hooks, so edit around masked text. Use relative paths. Sleek refuses unresolved placeholders and never substitutes originals into shell commands, paths, network or third-party tool inputs.
 - **Lifetime.** The launcher keeps bounded mappings in memory, separated by Claude session, and communicates with hook processes over a local socket. Restarting loses the mapping. A new launch cannot restore old placeholders. If the socket is unavailable the hook can still mask values but cannot restore them.

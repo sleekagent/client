@@ -77,6 +77,8 @@ function showClient() {
   const guide = Object.hasOwn(clients.guides, id)
   el('command').hidden = guide
   el('redactOptions').hidden = id !== 'claude'
+  el('launchChecks').hidden = guide
+  el('privacyHint').textContent = clients.hints[id]
   el('clientHint').textContent = guide ? clients.guides[id] +
     (['Cursor editor', 'VS Code · Copilot, Cline, Continue', 'Windsurf'].includes(id) ? ' Manual HTTP proxy · http://127.0.0.1:17890' : '') : ''
 }
@@ -181,6 +183,7 @@ document.onclick = async (e) => {
       await sleek.run('command', {
         app,
         relay: el('relay').checked,
+        privacy: el('privacy').checked,
         redact: app === 'claude' && el('redact').checked,
       })
       el('command').textContent = 'Command copied'

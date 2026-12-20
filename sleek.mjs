@@ -11,6 +11,7 @@ import { select, config, routing } from './config.mjs'
 import { compact, launchPlan } from './tools.mjs'
 import { connect } from 'node:net'
 import { clientList } from './agents.mjs'
+import { preflight, privacyCommand } from './privacy-check.mjs'
 import { manageHooks, saverEnabled } from './hooks.mjs'
 import { compactBash } from './saver.mjs'
 import { recordSavings } from './savings.mjs'
@@ -18,6 +19,7 @@ import { openPrivacy } from './privacy-server.mjs'
 import { once } from 'node:events'
 async function main() {
   const [command, ...args] = process.argv.slice(2)
+  if (command === 'privacy') return console.log(privacyCommand(args))
   if (command === 'clients') return console.log(clientList())
   if (command === 'hooks') return console.log(await manageHooks(args))
   if (command === 'save') {
@@ -33,10 +35,12 @@ async function main() {
   }
   if (command === 'launch') {
     const flags = new Set()
-    while (['--relay', '--redact', '--restore-output'].includes(args[0])) flags.add(args.shift())
+    while (['--relay', '--privacy', '--redact', '--restore-output'].includes(args[0])) flags.add(args.shift())
     const relay = flags.has('--relay')
     const app = args.shift()
     const redact = flags.has('--redact')
+    const check = flags.has('--privacy')
+    if (check) console.error(preflight(app, args))
     if (flags.has('--restore-output') && !redact) throw Error('Use --restore-output with --redact.')
     if (relay) {
       const socket = connect(17890, '127.0.0.1')
@@ -53,7 +57,7 @@ async function main() {
       compactBash: data => saverEnabled('claude') && compactBash(data, (before, after) => recordSavings('claude', before, after)),
     }) : null
     try {
-      const plan = launchPlan(app, relay, process.env, { redact, args, socket: privacy?.path })
+      const plan = launchPlan(app, relay, process.env, { redact, privacy: check, args, socket: privacy?.path })
       const child = spawn(plan.command, plan.args, { stdio: 'inherit', env: plan.env, shell: false })
       const forward = signal => child.kill(signal)
       const signals = ['SIGINT', 'SIGTERM', 'SIGHUP']

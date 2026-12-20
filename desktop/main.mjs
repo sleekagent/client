@@ -8,6 +8,7 @@ import { agents, guides } from '../agents.mjs'
 import { savingsDashboard, updateSavings } from './savings.mjs'
 import { measure } from '../savings.mjs'
 import { compact, launchPlan } from '../tools.mjs'
+import { privacyHint } from '../privacy-profiles.mjs'
 import { app, BrowserWindow, dialog, ipcMain, clipboard } from 'electron'
 import { spawn } from 'node:child_process'
 import { join, basename } from 'node:path'
@@ -43,7 +44,10 @@ function stop() {
 }
 async function handle(e, op, input) {
   if (e.senderFrame !== win.webContents.mainFrame) throw Error('Invalid sender')
-  if (op === 'clients') return { agents, guides }
+  if (op === 'clients') {
+    const hints = Object.fromEntries(Object.keys({ ...agents, ...guides }).map(id => [id, privacyHint(id)]))
+    return { hints, agents, guides }
+  }
   if (op === 'savings') {
     return savingsDashboard()
   }
@@ -51,7 +55,7 @@ async function handle(e, op, input) {
   if (op === 'command') {
     const redact = input.redact === true
     const plan = launchPlan(input.app, input.relay, {}, { redact })
-    const flags = (input.relay ? '--relay ' : '') + (redact ? '--redact ' : '')
+    const flags = (input.relay ? '--relay ' : '') + (input.privacy === true ? '--privacy ' : '') + (redact ? '--redact ' : '')
     return clipboard.writeText('sleek launch ' + flags + plan.command)
   }
   if (op === 'filter' || op === 'copy-log') {
