@@ -2,7 +2,8 @@
 <header><b><i>↗</i> Sleek Agent</b><small>DESKTOP BETA</small></header>
 <main><section><small>01 &nbsp; / &nbsp; THIS COMPUTER</small><h1>Route your AI tools.</h1>
 <p id="status" role="status">Disconnected</p>
-<fieldset><div class="row"><strong>Private gateway</strong><button id="choose">Import gateway</button></div><p id="name">Select an AmneziaWG .conf or gateway JSON file.</p>
+<fieldset><details><summary>Sign in to local pilot</summary><p>Use the two-minute code from Pair desktop in your local account. Never paste your account key.</p>
+<div class="row"><input id="pairCode" aria-label="Pairing code" type="password" autocomplete="off" maxlength="24" placeholder="Desktop code"><button id="pair">Pair</button></div></details><div class="row"><strong>Private gateway</strong><button id="choose">Import gateway</button></div><p id="name">Select an AmneziaWG .conf or gateway JSON file.</p>
 <label>Protocol<select id="protocol"><option value="amneziawg">AmneziaWG</option><option value="vless">VLESS over TLS</option><option value="auto">Automatic fallback</option></select></label>
 <hr><div class="row"><strong>Selected services</strong><button id="routes">Import choices</button></div>
 <label>Anthropic API<input type="checkbox" checked id="anthropic"></label><label>OpenAI API<input type="checkbox" checked id="openai"></label>
