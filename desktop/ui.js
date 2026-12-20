@@ -66,10 +66,32 @@ sleek.status(({ running: active, msg }) => {
   el('status').textContent = msg
   mode()
 })
+let clients
+function showClient() {
+  if (!clients) return
+  const id = el('app').value
+  const guide = Object.hasOwn(clients.guides, id)
+  el('command').hidden = guide
+  el('redactOptions').hidden = id !== 'claude'
+  el('clientHint').textContent = guide ? clients.guides[id] +
+    (['Cursor editor', 'VS Code · Copilot, Cline, Continue', 'Windsurf'].includes(id) ? ' Manual HTTP proxy · http://127.0.0.1:17890' : '') : ''
+  el('saverOptions').hidden = !clients.savers.includes(id)
+  el('saverHint').textContent = 'Optional Token Saver shortens repeated shell output. Installation enables it in user settings.' +
+    (id === 'codex' ? ' Review the commands in /hooks.' : '') + ' Turn it off with sleek hooks off ' + id + '.'
+  el('hookInstall').textContent = 'Copy local install command'
+}
+sleek.run('clients').then(result => {
+  clients = result
+  const list = el('app')
+  list.replaceChildren()
+  for (const [id, name] of Object.entries(clients.agents)) list.add(new Option(name, id))
+  for (const name of Object.keys(clients.guides)) list.add(new Option(name, name))
+  showClient()
+}).catch(() => { el('clientHint').textContent = 'Could not load the client list.' })
 document.onchange = (e) => {
   if (e.target.id === 'logs') return
   el('command').textContent = 'Copy launch command'
-  if (e.target.id === 'app') el('redactOptions').hidden = el('app').value !== 'claude'
+  if (e.target.id === 'app') showClient()
   mode()
   share()
 }
@@ -120,6 +142,11 @@ document.onclick = async (e) => {
       el('advanced').open = false
       mode()
       await sleek.run('start', input())
+      return
+    }
+    if (id === 'hookInstall') {
+      await sleek.run('hookInstall', el('app').value)
+      el(id).textContent = 'Install command copied'
       return
     }
     if (id === 'command') {

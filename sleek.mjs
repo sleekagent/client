@@ -10,9 +10,15 @@ import { select, config, routing } from './config.mjs'
 
 import { compact, launchPlan } from './tools.mjs'
 import { connect } from 'node:net'
+import { clientList } from './agents.mjs'
+import { manageHooks, saverEnabled } from './hooks.mjs'
+import { compactBash } from './saver.mjs'
+import { openPrivacy } from './privacy-server.mjs'
 import { once } from 'node:events'
 async function main() {
   const [command, ...args] = process.argv.slice(2)
+  if (command === 'clients') return console.log(clientList())
+  if (command === 'hooks') return console.log(await manageHooks(args))
   if (command === 'save') {
     if (args.length) throw Error('Pipe diagnostic text into sleek save.')
     const bytes = readFileSync(0)
@@ -26,10 +32,11 @@ async function main() {
   }
   if (command === 'launch') {
     const flags = new Set()
-    while (args[0] === '--relay' || args[0] === '--redact') flags.add(args.shift())
+    while (['--relay', '--redact', '--restore-output'].includes(args[0])) flags.add(args.shift())
     const relay = flags.has('--relay')
     const app = args.shift()
-    const plan = launchPlan(app, relay, process.env, { redact: flags.has('--redact'), args })
+    const redact = flags.has('--redact')
+    if (flags.has('--restore-output') && !redact) throw Error('Use --restore-output with --redact.')
     if (relay) {
       const socket = connect(17890, '127.0.0.1')
       try {
@@ -40,9 +47,25 @@ async function main() {
         socket.destroy()
       }
     }
-    const child = spawn(plan.command, plan.args, { stdio: 'inherit', env: plan.env, shell: false })
-    const [status, signal] = await once(child, 'exit')
-    process.exitCode = status ?? (signal === 'SIGINT' ? 130 : 1)
+    const privacy = redact ? await openPrivacy({
+      display: process.stdout.isTTY || flags.has('--restore-output'),
+      compactBash: data => saverEnabled('claude') && compactBash(data),
+    }) : null
+    try {
+      const plan = launchPlan(app, relay, process.env, { redact, args, socket: privacy?.path })
+      const child = spawn(plan.command, plan.args, { stdio: 'inherit', env: plan.env, shell: false })
+      const forward = signal => child.kill(signal)
+      const signals = ['SIGINT', 'SIGTERM', 'SIGHUP']
+      for (const sig of signals) process.on(sig, forward)
+      try {
+        const [status, signal] = await once(child, 'exit')
+        process.exitCode = status ?? (signal === 'SIGINT' ? 130 : 1)
+      } finally {
+        for (const sig of signals) process.off(sig, forward)
+      }
+    } finally {
+      privacy?.close()
+    }
     return
   }
   const tun = !args.includes('--relay')

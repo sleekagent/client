@@ -6,3 +6,4 @@ details{border-top:1px solid #dee4f2;padding-top:12px;margin-top:14px}summary{cu
 #pairCode{width:68%;height:38px;border:1px solid #ccd6ef;border-radius:8px;padding:8px}
 
 main.wide section{width:100%;max-width:640px;margin:auto}#domainLabel{flex-direction:column;align-items:flex-start;gap:8px}
+#app{max-width:64%}

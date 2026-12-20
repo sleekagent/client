@@ -4,6 +4,7 @@ import { pair, pilotConfig, probe } from './pilot.mjs'
 let pilot = false
 let starting = false,
   quitting = false
+import { agents, guides, savers } from '../agents.mjs'
 import { compact, launchPlan } from '../tools.mjs'
 import { app, BrowserWindow, dialog, ipcMain, clipboard } from 'electron'
 import { spawn } from 'node:child_process'
@@ -40,6 +41,11 @@ function stop() {
 }
 async function handle(e, op, input) {
   if (e.senderFrame !== win.webContents.mainFrame) throw Error('Invalid sender')
+  if (op === 'clients') return { agents, guides, savers }
+  if (op === 'hookInstall') {
+    if (!savers.includes(input)) throw Error('Token Saver is unavailable for this client.')
+    return clipboard.writeText('sleek hooks install ' + input)
+  }
   if (op === 'command') {
     const redact = input.redact === true
     const plan = launchPlan(input.app, input.relay, {}, { redact })

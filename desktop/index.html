@@ -13,10 +13,13 @@
 <p hidden id="hint">Automatic routing uses the system TUN interface. OS permissions required. Other destinations go direct.</p>
 <button hidden id="copy">Copy proxy address</button><button hidden id="start">Start routing</button>
 <details><summary>Launch an agent</summary>
-<label>Application<select id="app"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="agy">Antigravity CLI</option><option value="hermes">Hermes</option><option value="openclaw">OpenClaw</option></select></label>
+<label>Application<select id="app"><option value="claude">Claude Code</option></select></label>
+<p id="clientHint"></p>
+<div id="saverOptions" hidden><p id="saverHint"></p><button id="hookInstall">Copy local install command</button>
+<p>To manage Token Saver from your account, use the setup code in AI savings instead.</p></div>
 <div id="redactOptions"><label>Check for personal data<input type="checkbox" id="redact" aria-describedby="redactHint"></label>
-<p id="redactHint">Experimental hooks block prompts and mask Bash output for common emails, home paths and labeled time zones. Skips the Git snapshot and opts out of metrics and error reports. Other context can still identify you.</p></div>
-<p>Start routing first. Paste the command into a terminal with the Sleek CLI installed. Sign in inside the original app. Only the selected API hosts have routing rules. Subscription traffic may go direct.</p>
+<p id="redactHint">Masks emails, home folders and labeled time zones in supported text results. Restores known values in terminal replies and same-file edits. Matching prompts pause for review. Skips the Git snapshot and optional metrics. Other context can still identify you.</p></div>
+<p>Start routing first. For command-line apps, paste the command in a terminal with the Sleek CLI installed. Default rules cover only the Anthropic and OpenAI APIs. Add other exact hosts in Advanced. Verify your client’s proxy support.</p>
 <button id="command">Copy launch command</button></details>
 <details><summary>Token Saver</summary>
 <p>Paste a log to automatically shorten repeated lines. Review it before copying. Everything stays on this device.</p>

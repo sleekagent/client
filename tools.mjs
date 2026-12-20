@@ -1,13 +1,14 @@
 import { fileURLToPath } from 'node:url'
+import { postMatcher } from './privacy.mjs'
 
-const apps = new Set(['claude','codex','agy','hermes','openclaw'])
+import { agents } from './agents.mjs'
 
 export function childEnv(parent = process.env) {
   return Object.fromEntries(Object.entries(parent).filter(([key]) => !/^SLEEK_/i.test(key)))
 }
 
-export function launchPlan(command, relay, parent = process.env, { redact = false, args = [] } = {}) {
-  if (!apps.has(command)) throw Error('Choose claude, codex, agy, hermes or openclaw.')
+export function launchPlan(command, relay, parent = process.env, { redact = false, args = [], socket } = {}) {
+  if (typeof command !== 'string' || !Object.hasOwn(agents, command)) throw Error('Choose an app listed by sleek clients.')
   const env = childEnv(parent)
   if (redact) {
     if (command !== 'claude') throw Error('--redact requires Claude Code.')
@@ -19,16 +20,20 @@ export function launchPlan(command, relay, parent = process.env, { redact = fals
     const hook = {
       type: 'command',
       command: process.execPath,
-      args: [fileURLToPath(new URL('./redact.mjs', import.meta.url))],
+      args: [fileURLToPath(new URL('./redact.mjs', import.meta.url)), ...(socket ? [socket] : [])],
       timeout: 5,
     }
     const hooks = {
       UserPromptSubmit: [{ hooks: [{ ...hook, onFailure: 'block' }] }],
-      PostToolUse: [{ matcher: '^Bash$', hooks: [hook] }],
+      PreToolUse: [{ hooks: [{ ...hook, onFailure: 'block' }] }],
+      PostToolUse: [{ matcher: postMatcher, hooks: [hook] }],
+      MessageDisplay: [{ hooks: [hook] }],
     }
     args = ['--settings', JSON.stringify({ hooks }), ...args]
     Object.assign(env, {
+      SLEEK_COMBINED_HOOK: '1',
       CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS: '1',
+      CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1',
       DISABLE_TELEMETRY: '1',
       DISABLE_ERROR_REPORTING: '1',
     })
