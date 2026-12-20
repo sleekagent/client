@@ -1,3 +1,7 @@
+import { appBundle, authorize } from '../config.mjs'
+import { locate, countries, countryCode } from '../country.mjs'
+import { prepareRules } from '../providers.mjs'
+const chosenApps = new Set()
 import { verifyRelay } from './health.mjs'
 import { attachXray } from '../xray.mjs'
 import { pair, pilotConfig, probe } from './pilot.mjs'
@@ -48,9 +52,7 @@ async function handle(e, op, input) {
     const hints = Object.fromEntries(Object.keys({ ...agents, ...guides }).map(id => [id, privacyHint(id)]))
     return { hints, agents, guides }
   }
-  if (op === 'savings') {
-    return savingsDashboard()
-  }
+  if (op === 'savings') return savingsDashboard()
   if (op === 'change-savings') return updateSavings(input)
   if (op === 'command') {
     const redact = input.redact === true
@@ -68,12 +70,21 @@ async function handle(e, op, input) {
   }
   if (op === 'stop') return stop()
   if (op === 'share') {
-    const t = target(input.device, input.services)
+    const t = target(input.device, input.services, input.expanded === true)
     if (input.copy) clipboard.writeText(t.url)
     return { ...t, qr: await QR.toDataURL(t.url, { width: 208, margin: 3 }) }
   }
   if (op === 'copy') return clipboard.writeText('http://127.0.0.1:17890')
   if (child || starting) throw Error('Stop the current session first.')
+  if (op === 'routing-options') return { mac:process.platform === 'darwin', countries:Object.keys(countries) }
+  if (op === 'locate' && !pilot) return locate()
+  if (op === 'pick-apps' && !pilot && process.platform === 'darwin') {
+    const {filePaths} = await dialog.showOpenDialog(win, {defaultPath:'/Applications',
+      properties:['openFile','multiSelections'], filters:[{name:'Applications',extensions:['app']}]})
+    const paths = filePaths.map(appBundle)
+    for (const path of paths) chosenApps.add(path)
+    return paths
+  }
   if (op === 'pair') {
     if (managedInstall()) throw Error('Use the signed gateway file on a managed device.')
     const profile = await pair(input)
@@ -115,19 +126,21 @@ async function handle(e, op, input) {
   if (op !== 'start' || !privateData) throw Error('Import your private gateway first.')
   if (!existsSync(exe)) throw Error('Install Mihomo in ~/.config/sleekagent/bin first.')
   let cfg
+  if (!pilot) authorize(lease,input.mode)
+  const local = { mode: input.mode, domains: input.domains, live:true,
+    expanded: input.expanded === true, countryDomains: input.countryDomains === true, country:!pilot && input.country ? countryCode(input.country) : undefined,
+    apps: (input.apps || []).filter(path=>chosenApps.has(path)) }
+  if (!pilot && ['apps','smart'].includes(local.mode) && local.apps.length !== input.apps.length) throw Error('Choose apps again.')
   try {
-    const local = { mode: input.mode, domains: input.domains }
     cfg = pilot
       ? pilotConfig(privateData)
       : config(
-          local.mode === 'agent' ? input : { ...input, services: ['openai'] },
+          ['agent','smart'].includes(local.mode) ? input : { ...input, services: ['openai'] },
           privateData,
           input.relay !== true,
           local,
         )
-  } catch {
-    throw Error('Profile does not support the selected protocol.')
-  }
+  } catch (err) { throw Error(err.message) }
   if (pilot) {
     if (
       managedInstall() ||
@@ -139,9 +152,11 @@ async function handle(e, op, input) {
   lease?.check()
   const folder = mkdtempSync(join(tmpdir(), 'sleek-desktop-'))
   const file = join(folder, 'config.yaml')
-  let bridge
+  let bridge, closeRules
   starting = true
   try {
+    if (!pilot) closeRules = await prepareRules(cfg,folder,input.services,local.expanded,
+      msg=>{if (!win.isDestroyed()) win.webContents.send('feed',msg)})
     trustedEngine(lease, 'mihomo')
     bridge = await attachXray(
       cfg,
@@ -149,7 +164,10 @@ async function handle(e, op, input) {
     )
     lease?.check()
     const health = lease?.expires && input.relay ? privateData.healthURL : null
-    if (health) cfg.rules.unshift('DOMAIN,' + new URL(health).hostname + ',Agent')
+    if (health) {
+      const rule = 'DOMAIN,' + new URL(health).hostname
+      cfg.rules.unshift(rule + ',Agent', rule + ',REJECT')
+    }
     if (quitting || !win || win.isDestroyed()) throw Error()
     writeFileSync(file, JSON.stringify({ ...cfg, 'log-level': 'info' }), { mode: 0o600, flag: 'wx' })
     stopping = false
@@ -239,6 +257,7 @@ async function handle(e, op, input) {
       }
     }, 10000)
     proc.once('close', () => {
+      closeRules?.()
       clearTimeout(heartbeat)
       clearTimeout(timer)
       bridge?.kill()
@@ -255,9 +274,10 @@ async function handle(e, op, input) {
       if (!win || win.isDestroyed()) app.quit()
     })
   } catch {
+    closeRules?.()
     bridge?.kill()
     rmSync(folder, { recursive: true, force: true })
-    throw Error('Engine startup failed. Check the required binaries in ~/.config/sleekagent/bin.')
+    throw Error('Could not start. Check local rule downloads, gateway and required engines.')
   } finally {
     starting = false
     if (quitting && !child) app.quit()

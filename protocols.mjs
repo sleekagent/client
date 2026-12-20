@@ -52,6 +52,7 @@ function vless(p, name) {
     ...address,
     name,
     type: 'vless',
+    udp: true,
     uuid: p.uuid,
     network: 'tcp',
     tls: true,
@@ -78,6 +79,7 @@ function reality(p, name) {
   return {
     ...vless(base, name),
     flow: 'xtls-rprx-vision',
+    udp: false,
     'client-fingerprint': 'chrome',
     'reality-opts': { 'public-key': publicKey, 'short-id': shortId },
   }

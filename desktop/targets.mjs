@@ -7,9 +7,9 @@ const devices={
  OpenWrt:['routers/','uci','Review and merge this policy into pbr. Replace the interface name first.'],
  OPNsense:['routers/','txt','Add the listed hosts to a Hosts alias. Set that destination on your LAN gateway rule.']
 }
-export function target(device,services){
+export function target(device,services,expanded=false){
  const names=select({services})
  if(!Object.hasOwn(devices,device))throw Error('Choose a platform.')
  const [dir,ext,help]=devices[device]
- return {url:'https://raw.githubusercontent.com/sleekagent/configs/main/'+dir+(names.length===2?'agents':names[0])+'.'+ext,help}
+ return {url:'https://raw.githubusercontent.com/sleekagent/configs/main/'+dir+(names.length===2?'agents':names[0])+(expanded && dir!=='routers/'?'-apps':'')+'.'+ext,help}
 }

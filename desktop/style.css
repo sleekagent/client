@@ -134,6 +134,8 @@ h2 { font-size: 17px }
 .saverRow { min-height: 54px; gap: 7px; padding: 7px 0 }
 .appName { font-size: 13px }
 .hint, .amount, button.remove { font-size: 11px }
+#selectedApps { overflow-wrap: anywhere }
+#selectedApps button { flex-shrink: 0 }
 @media(max-width: 365px) { .landscape h1 { font-size: 21px } .saverRow .icon { display: none } }
 
 #savings .sky { background: linear-gradient(115deg, #e7f4ff, #ceeaff); min-height: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 15px }

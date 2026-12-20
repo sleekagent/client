@@ -2,6 +2,8 @@
 
 Desktop and command-line clients for local AI tools. The client builds a scoped profile and runs the separately installed [Mihomo engine](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.35). The default is [AmneziaWG](https://docs.amnezia.org/documentation/amnezia-wg/). VLESS over TCP with verified TLS is an optional Xray-compatible path.
 
+Read [Split routing](ROUTING.md) for app selection, country suggestions and mobile profiles.
+
 ## Desktop beta
 
 Use Node 24. Install Mihomo 1.19.35 separately at ~/.config/sleekagent/bin/mihomo (mihomo.exe on Windows). From this folder run `npm ci` then `npm run desktop`. Run `npm run bundle` to produce a local application for your current platform. Mac arm64 has been exercised. Windows and Linux builds need platform testing. Keep the GUI unprivileged.

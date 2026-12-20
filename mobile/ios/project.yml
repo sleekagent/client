@@ -51,6 +51,7 @@ targets:
       - name: Build AmneziaWG bridge
         script: |
           set -eu
+          unset MACOSX_DEPLOYMENT_TARGET XROS_DEPLOYMENT_TARGET TVOS_DEPLOYMENT_TARGET WATCHOS_DEPLOYMENT_TARGET DRIVERKIT_DEPLOYMENT_TARGET
           /usr/bin/make -C "$SRCROOT/../vendor/apple/Sources/WireGuardKitGo" build
         basedOnDependencyAnalysis: false
     dependencies:

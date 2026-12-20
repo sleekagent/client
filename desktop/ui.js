@@ -1,10 +1,28 @@
+const selected = new Set()
+const regions = new Intl.DisplayNames(['en'],{type:'region'})
+function showApps() {
+  const list = el('selectedApps')
+  list.replaceChildren()
+  for (const path of selected) {
+    const row = document.createElement('div'), remove = document.createElement('button')
+    row.className = 'row'
+    row.title = path
+    row.append(path.split('/').pop())
+    remove.textContent = 'Remove'
+    remove.onclick = e => {e.stopPropagation();selected.delete(path);showApps();mode()}
+    row.append(remove)
+    list.append(row)
+  }
+}
 const el = (id) => document.getElementById(id)
 const services = ['anthropic', 'openai']
+let sessionCountry = ""
 let ready = false
 let running = false,
   pilot = false
 const input = () => ({
-  mode: el('mode').value,
+  mode: el('mode').value, apps:[...selected], expanded:el('expanded').checked,
+  country:el('localCountry').value, countryDomains:el('localCountry').value === 'CN',
   domains: el('domains')
     .value.trim()
     .split(/[\s,]+/),
@@ -37,7 +55,16 @@ function mode() {
   el('pair').hidden = el('pairCode').hidden = pilot && running
   el('pairCode').closest('fieldset').querySelector('p').hidden = pilot && running
   el('routing').hidden = pilot
-  el('services').hidden = pilot || choice !== 'agent'
+  const byApp = ['apps','smart'].includes(choice)
+  el('byApp').hidden = !byApp
+  el('services').hidden = pilot || !['agent','smart'].includes(choice)
+  const local = running ? sessionCountry : el('localCountry').value
+  el('countryNote').textContent = local === 'ask' ? 'Before connecting, Cloudflare estimates your country from your public IP. You decide whether to bypass the VPN.' : local ? 'Matching IPs' + (local === 'CN' && input().countryDomains ? ' and mainland China domains' : '') + ' go direct, including in selected apps and All traffic.' : 'No country exceptions.'
+  el('start').disabled = !running && !pilot && ((byApp && !selected.size) || (!el('services').hidden && !input().services.length))
+  if (!pilot) {
+    if (byApp) el('relay').checked = false
+    el('relay').disabled = byApp
+  }
   el('domainLabel').hidden = choice !== 'custom'
   document.querySelector('aside').hidden = pilot || choice !== 'agent'
   if (pilot) {
@@ -59,6 +86,8 @@ function mode() {
     el('hint').textContent =
       'Only the exact hosts entered above use the gateway. Separate hosts with commas or spaces.' +
       (manual ? ' Set your agent proxy to http://127.0.0.1:17890.' : '')
+  if (byApp) el('hint').textContent = 'Automatic routing · ' + (choice === 'smart' ? 'selected apps and listed AI hosts' : 'selected apps only') + '. Full or Pro for managed devices.'
+  if (['auto','reality'].includes(input().protocol)) el('hint').textContent += ' TCP-only paths may block voice or video.'
   el('copy').hidden = !manual
   el('start').textContent = running ? 'Disconnect' : manual ? 'Start local relay' : 'Start routing'
 }
@@ -67,7 +96,7 @@ sleek.status(({ running: active, msg }) => {
   document.querySelector('fieldset').disabled = active
   el('state').textContent = !active ? 'Disconnected' : msg.startsWith('Verified') ? 'Connected' : msg.startsWith('Starting') ? 'Connecting…' : 'Engine running'
   el('status').hidden = msg === 'Disconnected'
-  el('status').textContent = msg
+  el('status').textContent = msg + (active && sessionCountry ? ' · Direct in ' + regions.of(sessionCountry) : '')
   mode()
 })
 let clients
@@ -157,6 +186,12 @@ document.onclick = async (e) => {
   if (e.target.tagName !== 'BUTTON' || (e.target.closest('#savingsPanel') && !e.target.closest('#manual'))) return
   const id = e.target.id
   try {
+    if (id === 'pick-apps') {
+      for (const path of await sleek.run(id)) selected.add(path)
+      showApps()
+      mode()
+      return
+    }
     if (id === 'pair') {
       const code = el('pairCode').value.trim()
       el('pairCode').value = ''
@@ -174,6 +209,7 @@ document.onclick = async (e) => {
       el('status').textContent = 'Connecting…'
       el('advanced').open = false
       mode()
+      sessionCountry = ''
       await sleek.run('start', input())
       navigate('home')
       return
@@ -209,7 +245,22 @@ document.onclick = async (e) => {
       return
     }
     if (id === 'share') return await share(true)
-    const result = await sleek.run(id === 'start' && running ? 'stop' : id, input())
+    const options = input()
+    if (id === 'start' && !running && !pilot && options.country === 'ask') {
+      document.querySelector('fieldset').disabled = el('start').disabled = true
+      try {
+        el('status').hidden = false
+        el('status').textContent = 'Checking connection country…'
+        const code = await sleek.run('locate')
+        const accepted = code && confirm('Route IPs in ' + regions.of(code) +
+          ' directly for this connection? This overrides app and VPN rules. Cancel keeps your normal VPN rules.')
+        options.country = accepted ? code : ''
+        el('countryNote').textContent = code ? 'Connection country · '+regions.of(code) : 'Country unavailable. No bypass applied.'
+      } finally { document.querySelector('fieldset').disabled = el('start').disabled = false }
+    }
+    if (pilot) options.country = ''
+    if (id === 'start' && !running) sessionCountry = options.country
+    const result = await sleek.run(id === 'start' && running ? 'stop' : id, options)
     if (id === 'start') navigate('home')
     if (id === 'choose' && result) {
       ready = true
@@ -233,3 +284,11 @@ document.onclick = async (e) => {
   }
 }
 share()
+
+sleek.feed(message => { el('feedState').textContent = message })
+sleek.run('routing-options').then(({mac,countries})=>{
+  for (const value of ['apps','smart']) el('mode').querySelector('[value='+value+']').hidden = !mac
+  for (const code of countries.sort((a,b)=>regions.of(a).localeCompare(regions.of(b))))
+    el('localCountry').add(new Option('Direct · '+regions.of(code),code))
+  mode()
+})

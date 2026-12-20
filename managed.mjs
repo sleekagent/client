@@ -91,7 +91,7 @@ export function loadGateway(file) {
   requireValid(
     key.asymmetricKeyType === 'ed25519' && verify(null, bytes, key, Buffer.from(signature, 'base64url')),
   )
-  const { kind, device, revision, issued, expires, profile, region, exit } = JSON.parse(bytes)
+  const { kind, device, revision, plan, issued, expires, profile, region, exit } = JSON.parse(bytes)
   requireValid(
     kind === 'sleek-gateway-v1' &&
       typeof device === 'string' &&
@@ -151,6 +151,7 @@ export function loadGateway(file) {
   return {
     profile,
     expires,
+    plan: plan ?? 'agent',
     engines: trust.engines,
     check() {
       requireValid(

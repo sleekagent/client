@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 import { attachXray, xrayPair } from './xray.mjs'
 import { loadGateway, trustedEngine, engineEnv } from './managed.mjs'
+import { phoneProfile } from './phone.mjs'
+import { prepareRules } from './providers.mjs'
+import { countryCode, locate } from './country.mjs'
+import { authorize } from './config.mjs'
 import { mobileLink } from './mobile.mjs'
 import { mkdirSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -74,18 +78,28 @@ async function main() {
     return
   }
   const tun = !args.includes('--relay')
-  const modes = args.filter((a) => a === '--full' || a.startsWith('--domains='))
-  if (modes.length > 1) throw Error('Choose one routing mode.')
-  const local =
-    modes[0] === '--full'
-      ? { mode: 'full' }
-      : modes.length
-        ? { mode: 'custom', domains: modes[0].slice(10).split(',') }
-        : { mode: 'agent' }
-  const files = args.filter((a) => a !== '--tun' && a !== '--relay' && !modes.includes(a))
+  const flags = args.filter(a=>a.startsWith('--'))
+  const files = args.filter(a=>!a.startsWith('--'))
+  const values = key=>flags.filter(a=>a.startsWith('--'+key+'=')).map(a=>a.slice(key.length+3))
+  const apps = values('app')
+  const modes = flags.filter(a=>['--full','--apps','--smart'].includes(a)||a.startsWith('--domains='))
+  const platform = values('platform')[0]
+  const mode = modes[0]?.startsWith('--domains=') ? 'custom' : modes[0]?.slice(2) || 'agent'
+  if (modes.length>1 || flags.some(a=>!['--relay','--tun','--expanded',...modes].includes(a) &&
+      !/^--(platform|app|direct-country)=.+$/.test(a)) ||
+      (platform && command!=='mobile') || values('platform').length>1 || values('direct-country').length>1 ||
+      (apps.length && !['apps','smart'].includes(mode))) throw Error('Check routing flags.')
+  const code = values('direct-country')[0]
+  const local = {mode, apps, expanded:flags.includes('--expanded'), domains:values('domains')[0]?.split(','),
+    country:code && countryCode(code.toUpperCase())}
+  if (command==='country') {
+    const detected = await locate()
+    console.log(detected ? 'Optional bypass for this network: --direct-country='+detected : 'Country unavailable. No bypass selected.')
+    return
+  }
   if (command === 'mobile') {
-    if (files.length !== 2 || args.length !== 2)
-      throw Error('Usage: sleek mobile profile.json output.txt')
+    if (files.length !== 2 || (!platform && flags.length) || flags.includes('--relay') || flags.includes('--tun'))
+      throw Error('Usage: sleek mobile profile.json output.txt [--platform=android|ios]')
   } else if (command === 'router') {
     if (tun || files.length !== 2 || args.includes('--tun'))
       throw new Error('Usage: sleek router profile.json output.yaml --relay')
@@ -98,20 +112,23 @@ async function main() {
   const services = select(profile)
   const protocol = profile.protocol ?? 'amneziawg'
   if (!['amneziawg', 'auto', 'vless', 'reality'].includes(protocol)) throw new Error('Unknown protocol')
-  for (const rule of routing(services, local)) console.log(rule.replace(/,Agent$/, ' → ' + protocol))
+  if (command !== 'mobile') for (const rule of routing(services, local)) console.log(rule.replace(/,Agent$/, ' → ' + protocol))
   if (command === 'routes') return
   const secret = process.env.SLEEK_GATEWAYS
   if (!secret) throw new Error('Set SLEEK_GATEWAYS to your private gateway file.')
   const lease = loadGateway(secret)
   lease.check()
+  authorize(lease,mode)
   if (lease.expires && ['mobile', 'router'].includes(command))
     throw Error('Managed profiles cannot be exported. Enroll the destination device separately.')
   if (command === 'mobile') {
     if (protocol !== 'reality') throw Error('Select reality for a single mobile connection.')
-    writeFileSync(files[1], mobileLink(lease.profile), { flag: 'wx', mode: 0o600 })
-    console.log('Private Xray link written. Import on one device, then remove the file.')
+    const content = platform ? JSON.stringify(phoneProfile(profile,lease.profile,{...local,platform}),null,2) : mobileLink(lease.profile)
+    writeFileSync(files[1], content, { flag: 'wx', mode: 0o600 })
+    console.log('Private connection written. Import on one device, then remove the file.')
     return
   }
+  local.live = command !== 'router'
   const options = config(profile, lease.profile, tun, local)
   if (command === 'router') {
     const i = options.proxies.findIndex((p) => p['reality-opts'])
@@ -136,8 +153,9 @@ async function main() {
     return
   }
   const dir = mkdtempSync(join(tmpdir(), 'sleek-'))
-  let bridge, watchdog
+  let bridge, watchdog, closeRules
   try {
+    closeRules = await prepareRules(options,dir,services,local.expanded,console.error)
     const core = lease.expires ? trustedEngine(lease, 'mihomo') : 'mihomo'
     bridge = await attachXray(
       options,
@@ -165,6 +183,7 @@ async function main() {
       child.on('close', (code, signal) => resolve(code ?? (signal === 'SIGINT' ? 130 : 1)))
     })
   } finally {
+    closeRules?.()
     clearInterval(watchdog)
     bridge?.kill()
     rmSync(dir, { recursive: true, force: true })

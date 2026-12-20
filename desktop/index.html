@@ -60,10 +60,15 @@
 <fieldset><p>Choose Pair desktop in your local account. Enter the code within two minutes to connect to the test gateway.</p>
 <div class="row"><input id="pairCode" aria-label="Pairing code" type="password" autocomplete="off" maxlength="24" placeholder="Desktop code"><button id="pair">Connect</button></div><details id="advanced"><summary>Use your own gateway</summary><div class="row"><strong>Private gateway</strong><button id="choose">Import gateway</button></div><p id="name">Select an AmneziaWG .conf or gateway JSON file.</p>
 <label>Protocol<select id="protocol"><option value="amneziawg">AmneziaWG</option><option value="reality">VLESS + REALITY</option><option value="vless">VLESS over TLS</option><option value="auto">Automatic fallback</option></select></label>
-<hr><div id="routing"><label>Route<select id="mode"><option value="agent">AI services only</option><option value="full">All traffic</option><option value="custom">Advanced · custom domains</option></select></label>
+<hr><div id="routing"><label>Route<select id="mode"><option value="agent">AI services only</option><option hidden value="apps">Selected apps</option><option hidden value="smart">Smart · apps + AI</option><option value="full">All traffic</option><option value="custom">Advanced · custom domains</option></select></label>
+<div id="byApp" hidden><div class="row"><strong>Selected apps</strong><button id="pick-apps">Add apps</button></div>
+<div id="selectedApps"></div><p>Includes helpers inside the app bundle. A selected browser sends all tabs through the gateway. External sign-in apps need their own rule.</p></div>
+<label>Local IPs<select id="localCountry"><option value="ask">Ask on connect</option><option value="">Keep VPN rules</option></select></label>
+<p id="countryNote"></p>
 <label hidden id="domainLabel">Exact hosts<textarea id="domains" placeholder="api.openai.com, api.anthropic.com" spellcheck="false"></textarea></label></div>
 <div id="services"><div class="row"><strong>Selected services</strong><button id="routes">Import choices</button></div>
-<label>Anthropic API<input type="checkbox" checked id="anthropic"></label><label>OpenAI API<input type="checkbox" checked id="openai"></label></div>
+<label>Anthropic API<input type="checkbox" checked id="anthropic"></label><label>OpenAI API<input type="checkbox" checked id="openai"></label>
+<label>Include chat, sign-in and file hosts<input type="checkbox" id="expanded"></label><p id="feedState">Signed AI list · checks daily while connected</p></div>
 <hr><label>Manual HTTP / SOCKS relay<input id="relay" type="checkbox"></label></details></fieldset>
 <p hidden id="hint">Automatic routing uses the system TUN interface. OS permissions required. Other destinations go direct.</p>
 <button hidden id="copy">Copy proxy address</button><button hidden id="start">Start routing</button>
