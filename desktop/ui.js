@@ -107,13 +107,12 @@ document.onclick = async (e) => {
       el('pairCode').value = ''
       el('pair').disabled = true
       try {
-        await sleek.run('pair', code)
+        el('protocol').value = await sleek.run('pair', code)
       } finally {
         el('pair').disabled = false
       }
       pilot = true
       el('name').textContent = 'Local pilot · synthetic test only'
-      el('protocol').value = 'amneziawg'
       el('relay').checked = true
       for (const item of ['protocol', 'routes', 'relay', 'command', ...services])
         el(item).disabled = true

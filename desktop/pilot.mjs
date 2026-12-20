@@ -16,17 +16,18 @@ export async function pair(code) {
   const peer = profile?.amneziawg
   if (peer?.server !== '127.0.0.1' || !/^10\.88\.0\.\d+$/.test(peer.ip))
     throw Error('Expected a local pilot gateway.')
+  if (profile.reality && !/^[0-9a-f]{64}$/.test(profile.probeToken)) throw Error('Missing pilot proof.')
   pilotConfig(profile)
   return profile
 }
-export function probe(ip, port = 17890) {
+export function probe(ip, port = 17890, proof) {
   return new Promise((resolve) => {
     const r = get(
       {
         hostname: '127.0.0.1',
         port,
         path: 'http://10.88.0.1:8080/health',
-        headers: { Host: '10.88.0.1:8080' },
+        headers: { Host: '10.88.0.1:8080', ...(proof ? { 'X-Pilot-Proof': proof } : {}) },
         agent: false,
         signal: AbortSignal.timeout(3500),
       },

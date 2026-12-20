@@ -43,11 +43,24 @@ For amneziawg, copy the provider's [Mihomo WireGuard fields](https://wiki.metacu
 
 For vless, supply server, port, uuid and optionally servername for the verified certificate. This build supports TCP with TLS. For legacy auto, provide both entries and an operator-approved healthURL returning 204 over HTTPS. The core checks the paths at 120-second intervals and prefers AmneziaWG. Auto can change the observed IP. Keep it off for dedicated addresses unless the operator has verified that both paths keep the same exit. Failed streaming requests need application-level recovery.
 
-### Optional Xray relay
+### Optional Xray transport
 
-For desktop manual relay or CLI `--relay`, install [Xray-core](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9) as `~/.config/sleekagent/bin/xray` (xray.exe on Windows). Keep Mihomo installed. Select `reality` with an operator-issued reality object containing server, port, uuid, servername, publicKey and shortId. This uses VLESS Vision over TCP. Only TCP requests sent to the relay are covered. System routing and router export reject this option.
+For desktop manual relay or CLI `--relay`, install [Xray-core](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9) as `~/.config/sleekagent/bin/xray` (xray.exe on Windows). Keep Mihomo installed. Select `reality` with an operator-issued reality object containing server, port, uuid, servername, publicKey and shortId. This uses VLESS Vision over TCP. Only TCP requests sent to the relay are covered. Experimental system routing requires a public IPv4 Xray address. It excludes that one host from the TUN to avoid recapturing Xray itself. This exception applies to all traffic to that IP. Use a dedicated endpoint.
 
 With `auto`, a reality entry takes priority over vless. Include amneziawg and an HTTPS healthURL that answers HEAD with 204 on both paths. The group prefers Xray and checks every 30 seconds. A failed check can switch new requests to AmneziaWG. Missing binaries or invalid profiles stop startup. Check both paths preserve your exit before enabling automatic selection.
+
+### Managed installation
+
+Install the operator pin through an authenticated channel separate from the profile download. Put it at `~/.config/sleekagent/operator.json` with owner-only permissions. The client then requires a signed device profile, checks gateway identities and engine digests and records the highest accepted revision. Set the same file permissions on the profile. Keep the revision file when updating. The operator must issue a higher revision for recovery. The client stops the engines when the lease expires or the pin changes. The signed file contains credentials. Signing provides no confidentiality.
+
+Choose Automatic fallback with the managed file to use both transports. The desktop relay checks the enrolled HTTPS endpoint through the selected path. A successful check confirms that endpoint only. Automatic system routing still reports the gateway as unverified. Lease enforcement assumes a trusted clock, local filesystem and running supervisor. It does not provide server-side revocation of copied credentials.
+
+### Mobile and router imports
+
+These exports are for separately issued unmanaged devices. The managed desktop profile stays on the enrolled machine. Do not send these files to a public subscription converter.
+
+- With a route selection using `reality`, run `sleek mobile choices.json /private/device.txt`. Import the resulting private VLESS URI in an Xray-compatible mobile client. Select the policy feed separately for split routing. This is a single TCP path. Issue a separate native AmneziaWG profile for manual backup.
+- For a router with both engines, select `auto` with a dual gateway file and run `sleek router choices.json /private/new-directory --relay`. Start Xray with xray.json, then Mihomo with mihomo.yaml. Keep the authenticated internal port 17891 and the application relay 17890 on loopback. This does not modify OpenWrt or OPNsense firewall policy. Traffic from LAN devices needs a separate approved routing policy.
 
 ## Reliability boundaries
 

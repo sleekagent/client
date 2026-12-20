@@ -1,8 +1,10 @@
+import { verifyRelay } from './health.mjs'
 import { attachXray } from '../xray.mjs'
 import { pair, pilotConfig, probe } from './pilot.mjs'
 let pilot = false
-let starting = false, quitting = false
-import { childEnv, compact, launchPlan } from '../tools.mjs'
+let starting = false,
+  quitting = false
+import { compact, launchPlan } from '../tools.mjs'
 import { app, BrowserWindow, dialog, ipcMain, clipboard } from 'electron'
 import { spawn } from 'node:child_process'
 import { join, basename } from 'node:path'
@@ -11,11 +13,12 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync, statSync, existsSync 
 import { fileURLToPath } from 'node:url'
 import QR from 'qrcode'
 import { config, select } from '../config.mjs'
-import { readGateways } from '../import.mjs'
+import { loadGateway, managedInstall, trustedEngine, engineEnv } from '../managed.mjs'
 import { target } from './targets.mjs'
 const dir = fileURLToPath(new URL('.', import.meta.url))
 let win,
   privateData,
+  lease,
   child,
   stopping = false
 const exe = join(
@@ -27,7 +30,7 @@ const report = (msg) => {
   if (win && !win.isDestroyed()) win.webContents.send('status', { running: !!child, msg })
 }
 function stop() {
-  if (!child) return
+  if (!child || stopping) return
   stopping = true
   const proc = child
   proc.kill()
@@ -59,11 +62,13 @@ async function handle(e, op, input) {
   if (op === 'copy') return clipboard.writeText('http://127.0.0.1:17890')
   if (child || starting) throw Error('Stop the current session first.')
   if (op === 'pair') {
+    if (managedInstall()) throw Error('Use the signed gateway file on a managed device.')
     const profile = await pair(input)
     if (child || starting) throw Error('Stop the current session first.')
+    lease = undefined
     privateData = profile
     pilot = true
-    return true
+    return profile.reality ? 'auto' : 'amneziawg'
   }
   if (op === 'choose' || op === 'routes') {
     const { filePaths } = await dialog.showOpenDialog(win, {
@@ -78,16 +83,17 @@ async function handle(e, op, input) {
     if (op === 'choose' && process.platform !== 'win32' && st.mode & 0o077)
       throw Error('Restrict the gateway file to your user first (chmod 600).')
     try {
-      const raw = readFileSync(file, 'utf8')
       if (op === 'choose') {
-        const g = readGateways(raw)
+        const loaded = loadGateway(file)
+        const g = loaded.profile
         if (!g.amneziawg && !g.vless && !g.reality) throw Error()
         pilot = false
+        lease = loaded
         privateData = g
         return basename(file)
       }
-      const p = JSON.parse(raw)
-      if (!['amneziawg', 'auto', 'vless','reality'].includes(p.protocol || 'amneziawg')) throw Error()
+      const p = JSON.parse(readFileSync(file, 'utf8'))
+      if (!['amneziawg', 'auto', 'vless', 'reality'].includes(p.protocol || 'amneziawg')) throw Error()
       return { services: select(p), protocol: p.protocol || 'amneziawg' }
     } catch {
       throw Error('Invalid profile. Check the file type and supported fields.')
@@ -98,45 +104,71 @@ async function handle(e, op, input) {
   let cfg
   try {
     const local = { mode: input.mode, domains: input.domains }
-    cfg = pilot ? pilotConfig(privateData) : config(
-      local.mode === 'agent' ? input : { ...input, services: ['openai'] },
-      privateData,
-      input.relay !== true,
-      local,
-    )
+    cfg = pilot
+      ? pilotConfig(privateData)
+      : config(
+          local.mode === 'agent' ? input : { ...input, services: ['openai'] },
+          privateData,
+          input.relay !== true,
+          local,
+        )
   } catch {
     throw Error('Profile does not support the selected protocol.')
   }
   if (pilot) {
-    if (!input.relay || input.protocol !== 'amneziawg')
+    if (
+      managedInstall() ||
+      !input.relay ||
+      input.protocol !== (privateData.reality ? 'auto' : 'amneziawg')
+    )
       throw Error('The local pilot needs manual relay mode.')
   }
-  if (cfg.tun.enable && cfg.proxies.some(p => p['reality-opts']))
-    throw Error('Enable manual relay mode for Xray.')
+  lease?.check()
   const folder = mkdtempSync(join(tmpdir(), 'sleek-desktop-'))
   const file = join(folder, 'config.yaml')
   let bridge
   starting = true
   try {
-    bridge = await attachXray(cfg)
+    trustedEngine(lease, 'mihomo')
+    bridge = await attachXray(
+      cfg,
+      cfg.proxies.some((p) => p['reality-opts']) ? trustedEngine(lease, 'xray') : undefined,
+    )
+    lease?.check()
+    const health = lease?.expires && input.relay ? privateData.healthURL : null
+    if (health) cfg.rules.unshift('DOMAIN,' + new URL(health).hostname + ',Agent')
     if (quitting || !win || win.isDestroyed()) throw Error()
     writeFileSync(file, JSON.stringify({ ...cfg, 'log-level': 'info' }), { mode: 0o600, flag: 'wx' })
     stopping = false
     const proc = (child = spawn(exe, ['-d', folder, '-f', file], {
-      env: childEnv(),
+      env: engineEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     }))
     report('Starting local engine…')
     let ready = false,
       failed = false
+    const watchdog = setInterval(() => {
+      try {
+        lease?.check()
+      } catch {
+        failed = true
+        stop()
+      }
+    }, 1000)
+    bridge?.once('exit', () => {
+      if (child === proc && !stopping) {
+        failed = true
+        stop()
+      }
+    })
     let heartbeat
-    let initialAttempts = 3
+    let initialAttempts = bridge ? 14 : 3
     const verify = async () => {
-      const valid = await probe(privateData.amneziawg.ip)
+      const valid = await probe(privateData.amneziawg.ip, 17890, privateData.probeToken)
       if (proc !== child || stopping) return
       if (!valid && --initialAttempts > 0) {
-        heartbeat = setTimeout(verify, 300)
+        heartbeat = setTimeout(verify, bridge ? 800 : 300)
         return
       }
       if (!valid) {
@@ -144,9 +176,18 @@ async function handle(e, op, input) {
         stop()
         return
       }
-      initialAttempts = 0
+      initialAttempts = bridge ? 14 : 0
       report(bridge ? 'Verified · local gateway' : 'Verified · local AmneziaWG tunnel')
       heartbeat = setTimeout(verify, 5000)
+    }
+    const monitor = async () => {
+      let ok = false
+      try {
+        ok = await verifyRelay(health, cfg['mixed-port'])
+      } catch {}
+      if (proc !== child || stopping) return
+      report(ok ? 'Verified · gateway reachable' : 'Relay listening · gateway check failed')
+      heartbeat = setTimeout(monitor, ok ? 30000 : 10000)
     }
     const log = (data) => {
       const line = data.toString()
@@ -159,6 +200,11 @@ async function handle(e, op, input) {
         ready = true
         if (pilot) {
           verify()
+          return
+        }
+        if (health) {
+          report('Checking gateway…')
+          monitor()
           return
         }
         report(
@@ -183,6 +229,7 @@ async function handle(e, op, input) {
       clearTimeout(heartbeat)
       clearTimeout(timer)
       bridge?.kill()
+      clearInterval(watchdog)
       child = null
       rmSync(folder, { recursive: true, force: true })
       report(
