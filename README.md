@@ -36,12 +36,18 @@ node sleek.mjs start example.json
 
 ## Two separate files
 
-- **Route selection** · [example.json](example.json) accepts services anthropic and openai. Set protocol to amneziawg (default), vless or auto. Incoming route files cannot select an arbitrary remote address, add hosts, enable TUN or supply credentials. Only the two API hostnames shown by the routes command are covered. Hosted chat and browser authentication may use different domains.
+- **Route selection** · [example.json](example.json) accepts services anthropic and openai. Set protocol to amneziawg (default), vless, reality or auto. Incoming route files cannot select an arbitrary remote address, add hosts, enable TUN or supply credentials. Only the two API hostnames shown by the routes command are covered. Hosted chat and browser authentication may use different domains.
 - **Private gateway data** · Get access from an authorized gateway operator. Use a separate private file. For JSON, use the following fields. It must contain an amneziawg object for the default mode or a vless object for VLESS. Never commit this file. An export of route choices from the preview site carries no tunnel access.
 
 For amneziawg, copy the provider's [Mihomo WireGuard fields](https://wiki.metacubex.one/en/config/proxies/wg/) server, port, ip, private-key, public-key and amnezia-wg-option. Set the option's version to 2 or 3 according to the issued settings. Mihomo uses 3 for the version 3 family including supported 3.1 options. Optional fields are ipv6, pre-shared-key, mtu and persistent-keepalive. This is a JSON adapter for a single peer. Alternatively set SLEEK_GATEWAYS to a native AmneziaWG .conf file for a single full-range peer. The reader maps supported 2.x and 3.x fields and rejects extra hooks, unknown fields, multiple peers or restricted AllowedIPs. It keeps local DNS settings in place. The route selection still decides which API calls use the peer. Encrypted share links require an operator export.
 
-For vless, supply server, port, uuid and optionally servername for the verified certificate. This build supports TCP with TLS. For auto, provide both entries and an operator-approved healthURL returning 204 over HTTPS. The core checks the paths at 120-second intervals and prefers AmneziaWG. Auto can change the observed IP. Keep it off for dedicated addresses unless the operator has verified that both paths keep the same exit. Failed streaming requests need application-level recovery.
+For vless, supply server, port, uuid and optionally servername for the verified certificate. This build supports TCP with TLS. For legacy auto, provide both entries and an operator-approved healthURL returning 204 over HTTPS. The core checks the paths at 120-second intervals and prefers AmneziaWG. Auto can change the observed IP. Keep it off for dedicated addresses unless the operator has verified that both paths keep the same exit. Failed streaming requests need application-level recovery.
+
+### Optional Xray relay
+
+For desktop manual relay or CLI `--relay`, install [Xray-core](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9) as `~/.config/sleekagent/bin/xray` (xray.exe on Windows). Keep Mihomo installed. Select `reality` with an operator-issued reality object containing server, port, uuid, servername, publicKey and shortId. This uses VLESS Vision over TCP. Only TCP requests sent to the relay are covered. System routing and router export reject this option.
+
+With `auto`, a reality entry takes priority over vless. Include amneziawg and an HTTPS healthURL that answers HEAD with 204 on both paths. The group prefers Xray and checks every 30 seconds. A failed check can switch new requests to AmneziaWG. Missing binaries or invalid profiles stop startup. Check both paths preserve your exit before enabling automatic selection.
 
 ## Reliability boundaries
 

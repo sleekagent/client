@@ -73,3 +73,23 @@ test('automatic routes have no proxy listener and manual has no tun',()=>{
  assert.equal(config(p,sample)['mixed-port'],undefined)
  assert.equal(config(p,sample,false)['mixed-port'],17890)
 })
+test('REALITY requires an explicit gateway identity and never downgrades to plain TLS',()=>{
+ const reality={...vless,servername:'edge.example.test',publicKey:randomBytes(32).toString('base64url'),shortId:'0123abcd'}
+ const build=(r)=>config({services:['openai'],protocol:'reality'},{reality:r})
+ for(const invalid of [{shortId:''},{shortId:'f'},{publicKey:'bad'},{servername:'*'},{servername:undefined},{'skip-cert-verify':true}])assert.throws(()=>build({...reality,...invalid}))
+ const p=build(reality).proxies[0]
+ assert.equal(p.flow,'xtls-rprx-vision')
+ assert.equal(p['reality-opts']['public-key'],reality.publicKey)
+ assert.equal(p['skip-cert-verify'],false)
+ const c=config({services:['openai'],protocol:'auto'},{...sample,reality})
+ assert.deepEqual(c['proxy-groups'][0].proxies,['REALITY','AmneziaWG'])
+ assert.throws(()=>config({protocol:'auto',services:['openai']},{...sample,reality,healthURL:'http://localhost/'}))
+})
+test('Xray requires relay mode and a working executable',async()=>{
+ const {attachXray}=await import('./xray.mjs')
+ const reality={...vless,servername:'edge.example.test',publicKey:randomBytes(32).toString('base64url'),shortId:'abcd'}
+ const make=tun=>config({services:['openai'],protocol:'reality'},{reality},tun)
+ await assert.rejects(attachXray(make(true),'/missing-xray'),/relay/)
+ await assert.rejects(attachXray(make(false),'/missing-xray'),/could not start/)
+ assert.equal(await attachXray({proxies:[]}),undefined)
+})

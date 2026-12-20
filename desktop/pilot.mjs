@@ -16,7 +16,7 @@ export async function pair(code) {
   const peer = profile?.amneziawg
   if (peer?.server !== '127.0.0.1' || !/^10\.88\.0\.\d+$/.test(peer.ip))
     throw Error('Expected a local pilot gateway.')
-  config({ services: ['openai'] }, profile, false)
+  pilotConfig(profile)
   return profile
 }
 export function probe(ip, port = 17890) {
@@ -44,4 +44,25 @@ export function probe(ip, port = 17890) {
     )
     r.on('error', () => resolve(false))
   })
+}
+
+// The local health path is only available through authenticated loopback tunnels.
+// Replace the production HTTPS check before starting the engine, never via an import.
+export function pilotConfig(profile) {
+  const dual = Object.hasOwn(profile, 'reality')
+  if (profile.amneziawg?.server !== '127.0.0.1' || (dual && profile.reality?.server !== '127.0.0.1'))
+    throw Error('Expected local transports')
+  const cfg = config(
+    { services: ['openai'], protocol: dual ? 'auto' : 'amneziawg' },
+    dual ? { ...profile, healthURL: 'https://localhost.invalid/' } : profile,
+    false,
+  )
+  if (dual)
+    Object.assign(cfg['proxy-groups'][0], {
+      url: 'http://10.88.0.1:8080/ready',
+      interval: 5,
+      timeout: 2000,
+    })
+  cfg.rules = ['IP-CIDR,10.88.0.1/32,Agent,no-resolve', 'MATCH,REJECT']
+  return cfg
 }

@@ -59,12 +59,37 @@ function vless(p, name) {
     'skip-cert-verify': false,
   }
 }
+function reality(p, name) {
+  checkKeys(p, 'server port uuid servername publicKey shortId')
+  requireValue(
+    typeof p.servername === 'string' &&
+      p.servername.length < 254 &&
+      p.servername.includes('.') &&
+      !isIP(p.servername) &&
+      p.servername.split('.').every((x) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(x)),
+  )
+  requireValue(
+    typeof p.publicKey === 'string' &&
+      /^[A-Za-z0-9_-]{43}$/.test(p.publicKey) &&
+      Buffer.from(p.publicKey, 'base64url').toString('base64url') === p.publicKey,
+  )
+  requireValue(typeof p.shortId === 'string' && /^(?:[a-f0-9]{2}){1,8}$/i.test(p.shortId))
+  const { publicKey, shortId, ...base } = p
+  return {
+    ...vless(base, name),
+    flow: 'xtls-rprx-vision',
+    'client-fingerprint': 'chrome',
+    'reality-opts': { 'public-key': publicKey, 'short-id': shortId },
+  }
+}
 export function upstream(protocol = 'amneziawg', privateProfile) {
   requireValue(privateProfile, 'A private gateway file is required.')
   const { amneziawg, vless: alt, healthURL } = privateProfile
   if (protocol === 'amneziawg') return { proxies: [awg(amneziawg, 'Agent')] }
   if (protocol === 'vless') return { proxies: [vless(alt, 'Agent')] }
-  requireValue(protocol === 'auto', 'Select amneziawg, vless or auto.')
+  if (protocol === 'reality') return { proxies: [reality(privateProfile.reality, 'Agent')] }
+  requireValue(protocol === 'auto', 'Select amneziawg, reality, vless or auto.')
+  const preferred = Object.hasOwn(privateProfile, 'reality')
   const health = URL.canParse(healthURL) ? new URL(healthURL) : null
   requireValue(
     health?.protocol === 'https:' &&
@@ -74,15 +99,19 @@ export function upstream(protocol = 'amneziawg', privateProfile) {
       !health.hash,
     'Auto mode requires an approved HTTPS healthURL.',
   )
+  const wg = awg(amneziawg, 'AmneziaWG')
+  const proxies = preferred
+    ? [reality(privateProfile.reality, 'REALITY'), wg]
+    : [wg, vless(alt, 'VLESS')]
   return {
-    proxies: [awg(amneziawg, 'AmneziaWG'), vless(alt, 'VLESS')],
+    proxies,
     'proxy-groups': [
       {
         name: 'Agent',
         type: 'fallback',
-        proxies: ['AmneziaWG', 'VLESS'],
+        proxies: proxies.map((p) => p.name),
         url: health.href,
-        interval: 120,
+        interval: preferred ? 30 : 120,
         timeout: 6000,
         'expected-status': '204',
         lazy: false,

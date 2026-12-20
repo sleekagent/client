@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { attachXray } from './xray.mjs'
 import { readGateways } from './import.mjs'
 import { statSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -50,7 +51,7 @@ async function main() {
     : { services: ['anthropic','openai'] }
   const services = select(profile)
   const protocol = profile.protocol ?? 'amneziawg'
-  if (!['amneziawg', 'auto', 'vless'].includes(protocol)) throw new Error('Unknown protocol')
+  if (!['amneziawg', 'auto', 'vless','reality'].includes(protocol)) throw new Error('Unknown protocol')
   for(const rule of routing(services,local)) console.log(rule.replace(/,Agent$/, ' → '+protocol))
   if (command === 'routes') return
   const secret = process.env.SLEEK_GATEWAYS
@@ -60,12 +61,15 @@ async function main() {
     throw new Error('Use a private file readable only by you (chmod 600).')
   const options = config(profile, readGateways(readFileSync(secret, 'utf8')), tun,local)
   if (command === 'router') {
+    if (options.proxies.some(p => p['reality-opts'])) throw Error('Xray needs the desktop or CLI relay.')
     writeFileSync(files[1], JSON.stringify(options), {flag:'wx', mode:0o600})
     console.log('Private router config written. Keep this file secret.')
     return
   }
   const dir = mkdtempSync(join(tmpdir(), 'sleek-'))
+  let bridge
   try {
+    bridge = await attachXray(options)
     const path = join(dir, 'config.yaml')
     writeFileSync(path, JSON.stringify(options), { flag: 'wx', mode: 0o600 })
     const flags = ['-d', dir, '-f', path]
@@ -83,6 +87,7 @@ async function main() {
       child.on('close', (code, signal) => resolve(code ?? (signal === 'SIGINT' ? 130 : 1)))
     })
   } finally {
+    bridge?.kill()
     rmSync(dir, { recursive: true, force: true })
   }
 }

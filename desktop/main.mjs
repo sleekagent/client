@@ -1,5 +1,7 @@
-import { pair, probe } from './pilot.mjs'
+import { attachXray } from '../xray.mjs'
+import { pair, pilotConfig, probe } from './pilot.mjs'
 let pilot = false
+let starting = false, quitting = false
 import { compact, launchPlan } from '../tools.mjs'
 import { app, BrowserWindow, dialog, ipcMain, clipboard } from 'electron'
 import { spawn } from 'node:child_process'
@@ -53,10 +55,10 @@ async function handle(e, op, input) {
     return { ...t, qr: await QR.toDataURL(t.url, { width: 208, margin: 3 }) }
   }
   if (op === 'copy') return clipboard.writeText('http://127.0.0.1:17890')
-  if (child) throw Error('Stop the current session first.')
+  if (child || starting) throw Error('Stop the current session first.')
   if (op === 'pair') {
     const profile = await pair(input)
-    if (child) throw Error('Stop the current session first.')
+    if (child || starting) throw Error('Stop the current session first.')
     privateData = profile
     pilot = true
     return true
@@ -66,6 +68,7 @@ async function handle(e, op, input) {
       properties: ['openFile'],
       filters: [{ name: 'Profile', extensions: op === 'choose' ? ['json', 'conf'] : ['json'] }],
     })
+    if (child || starting) throw Error('Stop the current session first.')
     if (!filePaths.length) return
     const file = filePaths[0],
       st = statSync(file)
@@ -76,13 +79,13 @@ async function handle(e, op, input) {
       const raw = readFileSync(file, 'utf8')
       if (op === 'choose') {
         const g = readGateways(raw)
-        if (!g.amneziawg && !g.vless) throw Error()
+        if (!g.amneziawg && !g.vless && !g.reality) throw Error()
         pilot = false
         privateData = g
         return basename(file)
       }
       const p = JSON.parse(raw)
-      if (!['amneziawg', 'auto', 'vless'].includes(p.protocol || 'amneziawg')) throw Error()
+      if (!['amneziawg', 'auto', 'vless','reality'].includes(p.protocol || 'amneziawg')) throw Error()
       return { services: select(p), protocol: p.protocol || 'amneziawg' }
     } catch {
       throw Error('Invalid profile. Check the file type and supported fields.')
@@ -92,9 +95,9 @@ async function handle(e, op, input) {
   if (!existsSync(exe)) throw Error('Install Mihomo in ~/.config/sleekagent/bin first.')
   let cfg
   try {
-    const local = pilot ? { mode: 'agent' } : { mode: input.mode, domains: input.domains }
-    cfg = config(
-      local.mode === 'agent' && !pilot ? input : { ...input, services: ['openai'] },
+    const local = { mode: input.mode, domains: input.domains }
+    cfg = pilot ? pilotConfig(privateData) : config(
+      local.mode === 'agent' ? input : { ...input, services: ['openai'] },
       privateData,
       input.relay !== true,
       local,
@@ -105,11 +108,16 @@ async function handle(e, op, input) {
   if (pilot) {
     if (!input.relay || input.protocol !== 'amneziawg')
       throw Error('The local pilot needs manual relay mode.')
-    cfg.rules = ['IP-CIDR,10.88.0.1/32,Agent,no-resolve', 'MATCH,REJECT']
   }
+  if (cfg.tun.enable && cfg.proxies.some(p => p['reality-opts']))
+    throw Error('Enable manual relay mode for Xray.')
   const folder = mkdtempSync(join(tmpdir(), 'sleek-desktop-'))
   const file = join(folder, 'config.yaml')
+  let bridge
+  starting = true
   try {
+    bridge = await attachXray(cfg)
+    if (quitting || !win || win.isDestroyed()) throw Error()
     writeFileSync(file, JSON.stringify({ ...cfg, 'log-level': 'info' }), { mode: 0o600, flag: 'wx' })
     stopping = false
     const proc = (child = spawn(exe, ['-d', folder, '-f', file], {
@@ -134,7 +142,7 @@ async function handle(e, op, input) {
         return
       }
       initialAttempts = 0
-      report('Verified · local AmneziaWG tunnel')
+      report(bridge ? 'Verified · local gateway' : 'Verified · local AmneziaWG tunnel')
       heartbeat = setTimeout(verify, 5000)
     }
     const log = (data) => {
@@ -171,6 +179,7 @@ async function handle(e, op, input) {
     proc.once('close', () => {
       clearTimeout(heartbeat)
       clearTimeout(timer)
+      bridge?.kill()
       child = null
       rmSync(folder, { recursive: true, force: true })
       report(
@@ -183,8 +192,12 @@ async function handle(e, op, input) {
       if (!win || win.isDestroyed()) app.quit()
     })
   } catch {
+    bridge?.kill()
     rmSync(folder, { recursive: true, force: true })
-    throw Error('Engine startup failed.')
+    throw Error('Engine startup failed. Check the required binaries in ~/.config/sleekagent/bin.')
+  } finally {
+    starting = false
+    if (quitting && !child) app.quit()
   }
 }
 app.whenReady().then(async () => {
@@ -210,6 +223,11 @@ app.whenReady().then(async () => {
     else app.quit()
   })
   app.on('before-quit', (e) => {
+    if (starting) {
+      quitting = true
+      e.preventDefault()
+      return
+    }
     if (child) {
       e.preventDefault()
       win.destroy()
