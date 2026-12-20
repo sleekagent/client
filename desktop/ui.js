@@ -21,11 +21,32 @@ sleek.status(({running:active,msg})=>{
  running=active;document.querySelector('fieldset').disabled=active
  el('status').textContent=msg;mode()
 })
-document.onchange=()=>{mode();share()}
+document.onchange=e=>{
+ if(e.target.id==='logs')return
+ el('command').textContent='Copy launch command'
+ mode();share()
+}
 document.onclick=async e=>{
  if(e.target.tagName!=='BUTTON')return
  const id=e.target.id
  try{
+ if(id==='command'){
+   await sleek.run('command',{app:el('app').value,relay:el('relay').checked})
+   el('command').textContent='Command copied'
+   return
+ }
+ if(id==='clear'){
+   el('logs').value=el('result').value=el('saved').textContent=''
+   el('result').hidden=true
+   return
+ }
+ if(id==='filter'){
+   const result=await sleek.run('filter',el('logs').value)
+   el('result').value=result.text
+   el('result').hidden=false
+   el('saved').textContent=result.saved+' bytes removed · token cost varies by model'
+   return
+ }
  if(id==='share')return await share(true)
  const result=await sleek.run(id==='start'&&running?'stop':id,input())
  if(id==='choose'&&result)el('name').textContent=result

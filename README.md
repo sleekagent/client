@@ -52,3 +52,19 @@ Checked with Mihomo 1.19.35 on macOS arm64. Synthetic tests checked configuratio
 ## Optional router relay
 
 On a trusted workstation, set SLEEK_GATEWAYS as above. Run `node sleek.mjs router example.json /private/path/config.yaml --relay`. This creates a new file containing credentials. Protect it like the gateway file. Transfer it privately to a router with compatible Mihomo, restrict read permissions, validate with `mihomo -t -f /private/path/config.yaml`, then run the core with that file. The export has no automatic routing. Only processes on the router can reach this listener. For another machine use authenticated SSH local forwarding to router loopback if supported. Never open port 17890 on the WAN. Stop Mihomo and securely remove obsolete configs when finished. Native router policy routing is a separate option.
+
+## Agent launcher and local log preview
+
+Install the CLI with npm link in this directory or run node sleek.mjs in place of sleek. Start routing separately, then use a command from the desktop Launch an agent panel or run one of these in a terminal.
+
+```sh
+sleek launch claude
+sleek launch --relay codex
+sleek launch agy
+sleek launch hermes
+sleek launch openclaw
+```
+
+This invokes an installed CLI by name on PATH without a shell. Extra arguments pass through unchanged. Use --relay only with your own manual relay already active. The port check confirms a listener, not its identity. Only the child and its descendants inherit the new proxy settings. Existing proxy exceptions still apply. Some apps ignore proxy variables. No authentication or API endpoint is changed. Only the two exact API destinations are selected. Native subscription connectivity needs separate testing.
+
+Use the local Token Saver preview for short diagnostic excerpts or pipe text into `sleek save`. The filter strips terminal colors and collapses adjacent duplicates, preserving common error lines. It reports bytes removed. It does not intercept agent traffic, estimate bills, persist originals or modify files. Keep your original output and review the result before sharing. The CLI expects bounded input and passes invalid UTF-8 and inputs over 4 MiB through unchanged.

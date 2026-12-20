@@ -1,3 +1,4 @@
+import {compact,launchPlan} from '../tools.mjs'
 import {app,BrowserWindow,dialog,ipcMain,clipboard} from 'electron'
 import {spawn} from 'node:child_process'
 import {join,basename} from 'node:path'
@@ -21,6 +22,15 @@ function stop(){
 }
 async function handle(e,op,input){
  if(e.senderFrame!==win.webContents.mainFrame)throw Error('Invalid sender')
+ if(op==='command'){
+   const plan=launchPlan(input.app,input.relay,{})
+   return clipboard.writeText('sleek launch '+(input.relay?'--relay ':'')+plan.command)
+ }
+ if(op==='filter'){
+   if(typeof input!=='string'||input.length>150000)throw Error('Paste up to 150,000 characters.')
+   const text=compact(input)
+   return {text,saved:Buffer.byteLength(input)-Buffer.byteLength(text)}
+ }
  if(op==='stop')return stop()
  if(op==='share'){
    const t=target(input.device,input.services)

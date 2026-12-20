@@ -8,7 +8,17 @@
 <label>Anthropic API<input type="checkbox" checked id="anthropic"></label><label>OpenAI API<input type="checkbox" checked id="openai"></label>
 <hr><label>Manual HTTP / SOCKS relay<input id="relay" type="checkbox"></label></fieldset>
 <p id="hint">Automatic routing uses the system TUN interface. OS permissions required. Other destinations go direct.</p>
-<button hidden id="copy">Copy proxy address</button><button id="start">Start routing</button></section>
+<button hidden id="copy">Copy proxy address</button><button id="start">Start routing</button>
+<details><summary>Launch an agent</summary>
+<label>Application<select id="app"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="agy">Antigravity CLI</option><option value="hermes">Hermes</option><option value="openclaw">OpenClaw</option></select></label>
+<p>Start routing first. Paste the command into a terminal with the Sleek CLI installed. Sign in inside the original app. Only the selected API hosts have routing rules. Subscription traffic may go direct.</p>
+<button id="command">Copy launch command</button></details>
+<details><summary>Token Saver · Local preview</summary>
+<p>Paste diagnostic text to collapse repeated lines and remove terminal colors. No upload. Review before sharing.</p>
+<textarea id="logs" aria-label="Original log" placeholder="Paste a log excerpt" maxlength="150000" spellcheck="false"></textarea>
+<div class="row"><button id="filter">Compact</button><button id="clear">Clear</button></div>
+<p id="saved" role="status"></p><textarea hidden readonly id="result" aria-label="Filtered log" spellcheck="false"></textarea></details>
+</section>
 <aside><small>02 &nbsp; / &nbsp; OTHER DEVICES</small><h2>Take your rules with you.</h2><p>Scan to open a public rule file. Your private gateway stays on this computer.</p>
 <select id="device" aria-label="Other client"><option>Shadowrocket</option><option>Surge</option><option>sing-box</option><option>Mihomo</option><option>OpenWrt</option><option>OPNsense</option></select>
 <img id="qr" alt="QR code for selected public routing rules"><p id="help"></p><button id="share">Copy rule URL</button></aside></main>

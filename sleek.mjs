@@ -6,8 +6,34 @@ import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { select, config, hosts } from './config.mjs'
 
+import {compact,launchPlan} from './tools.mjs'
+import {connect} from 'node:net'
+import {once} from 'node:events'
 async function main() {
   const [command, ...args] = process.argv.slice(2)
+  if (command === 'save') {
+    if (args.length) throw Error('Pipe diagnostic text into sleek save.')
+    const bytes=readFileSync(0)
+    const text=bytes.toString('utf8')
+    if (bytes.length>4194304 || !Buffer.from(text).equals(bytes)) return void process.stdout.write(bytes)
+    const result=compact(text)
+    process.stdout.write(result)
+    console.error('Local filter saved '+(bytes.length-Buffer.byteLength(result))+' bytes.')
+    return
+  }
+  if (command === 'launch') {
+    const relay=args[0]==='--relay'
+    if(relay)args.shift()
+    const plan=launchPlan(args.shift(),relay)
+    if(relay){
+      const socket=connect(17890,'127.0.0.1')
+      try{await once(socket,'connect')}catch{throw Error('Start the Sleek Agent manual relay first.')}finally{socket.destroy()}
+    }
+    const child=spawn(plan.command,args,{stdio:'inherit',env:plan.env,shell:false})
+    const [status,signal]=await once(child,'exit')
+    process.exitCode=status??(signal==='SIGINT'?130:1)
+    return
+  }
   const tun = !args.includes('--relay')
   const files = args.filter((a) => a !== '--tun' && a !== '--relay')
   if (command === 'router') {
