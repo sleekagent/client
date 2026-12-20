@@ -11,13 +11,16 @@
   "scripts": {
     "test": "node --test",
     "desktop": "electron .",
-    "bundle": "electron-packager . 'Sleek Agent' --out=release --overwrite --asar --ignore='^/(release|output|.git)(/|$)'"
+    "bundle": "electron-packager . 'Sleek Agent' --out=release --overwrite --asar --ignore='^/(release|mobile|output|.git)(/|$)'",
+    "test:desktop": "node desktop/check-savings.mjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",
-    "electron": "45.8.2"
+    "electron": "45.8.2",
+    "playwright-core": "1.66.1"
   },
   "dependencies": {
+    "gpt-tokenizer": "4.1.2",
     "qrcode": "1.5.4"
   },
   "main": "desktop/main.mjs"

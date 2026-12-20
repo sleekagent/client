@@ -30,6 +30,9 @@ async function share(copy = false) {
 }
 function mode() {
   const choice = el('mode').value
+  el('routeName').textContent = pilot ? 'Local test gateway' : ready ? el('mode').selectedOptions[0].text : 'Choose a gateway'
+  el('power').querySelector('span').textContent = running ? 'Disconnect' : ready || pilot ? 'Connect' : 'Set up VPN'
+  el('power').classList.toggle('connected', running)
   el('hint').hidden = el('start').hidden = !ready && !pilot
   el('pair').hidden = el('pairCode').hidden = pilot && running
   el('pairCode').closest('fieldset').querySelector('p').hidden = pilot && running
@@ -37,7 +40,6 @@ function mode() {
   el('services').hidden = pilot || choice !== 'agent'
   el('domainLabel').hidden = choice !== 'custom'
   document.querySelector('aside').hidden = pilot || choice !== 'agent'
-  document.querySelector('main').classList.toggle('wide', pilot || choice !== 'agent')
   if (pilot) {
     el('hint').textContent =
       'Local pilot · manage routing and exits in your dashboard. Only synthetic test destinations are reachable.'
@@ -63,6 +65,8 @@ function mode() {
 sleek.status(({ running: active, msg }) => {
   running = active
   document.querySelector('fieldset').disabled = active
+  el('state').textContent = !active ? 'Disconnected' : msg.startsWith('Verified') ? 'Connected' : msg.startsWith('Starting') ? 'Connecting…' : 'Engine running'
+  el('status').hidden = msg === 'Disconnected'
   el('status').textContent = msg
   mode()
 })
@@ -75,10 +79,6 @@ function showClient() {
   el('redactOptions').hidden = id !== 'claude'
   el('clientHint').textContent = guide ? clients.guides[id] +
     (['Cursor editor', 'VS Code · Copilot, Cline, Continue', 'Windsurf'].includes(id) ? ' Manual HTTP proxy · http://127.0.0.1:17890' : '') : ''
-  el('saverOptions').hidden = !clients.savers.includes(id)
-  el('saverHint').textContent = 'Optional Token Saver shortens repeated shell output. Installation enables it in user settings.' +
-    (id === 'codex' ? ' Review the commands in /hooks.' : '') + ' Turn it off with sleek hooks off ' + id + '.'
-  el('hookInstall').textContent = 'Copy local install command'
 }
 sleek.run('clients').then(result => {
   clients = result
@@ -98,30 +98,61 @@ document.onchange = (e) => {
 let edit = 0
 function resetLog() {
   edit++
-  el('result').hidden = el('filter').disabled = true
-  el('filter').textContent = 'Copy result'
+  el('example').hidden = !!el('logs').value
+  el('previewRate').hidden = true
+  el('result').hidden = el('filter').hidden = true
+  el('check').disabled = !el('logs').value.trim()
+  el('filter').textContent = 'Copy shorter text'
   el('result').value = el('saved').textContent = ''
 }
-resetLog()
-el('logs').oninput = async () => {
+el('logs').oninput = resetLog
+async function checkText(sample = false) {
   resetLog()
   const rev = edit
-  if (!el('logs').value) return
+  el('check').disabled = true
+  el('saved').textContent = 'Checking on this computer…'
   try {
     const result = await sleek.run('filter', el('logs').value)
     if (rev !== edit) return
+    if (!result.saved) {
+      el('saved').textContent = 'No savings found. Your text is ready to use.'
+      return
+    }
     el('result').value = result.text
-    el('result').hidden = el('filter').disabled = false
-    el('saved').textContent =
-      result.saved > 0
-        ? result.saved.toLocaleString() + ' bytes removed · token savings vary by model'
-        : 'No repeated lines to shorten'
+    el('result').hidden = el('filter').hidden = false
+    const rate = 100 * result.saved / result.before
+    el('previewRate').value = rate
+    el('previewRate').hidden = false
+    const percent = rate < 1 ? '<1' : rate > 99 ? '>99' : Math.round(rate)
+    el('saved').textContent = (sample ? 'Sample · ' : '') + result.before.toLocaleString() +
+      ' → ' + (result.before - result.saved).toLocaleString() + ' tokens (about ' + percent + '% fewer). Review before copying.'
+    el('filter').scrollIntoView({ block: 'nearest' })
   } catch {
-    if (rev === edit) el('saved').textContent = 'Unable to shorten this log.'
+    if (rev === edit) el('saved').textContent = 'Couldn’t check this text. Try a shorter section.'
+  } finally {
+    if (rev === edit) el('check').disabled = false
   }
 }
+function navigate(page) {
+  for (const id of ['home','savings','options']) el(id).hidden = id !== page
+  for (const tab of document.querySelectorAll('nav button')) {
+    if (tab.dataset.page === page) tab.setAttribute('aria-current', 'page')
+    else tab.removeAttribute('aria-current')
+  }
+  document.querySelector('main').scrollTop = 0
+}
 document.onclick = async (e) => {
-  if (e.target.tagName !== 'BUTTON') return
+  const button = e.target.closest('button')
+  if (button?.dataset.page) return navigate(button.dataset.page)
+  if (button?.id === 'power') {
+    if (!ready && !pilot) {
+      navigate('options')
+      return el('pairCode').focus()
+    }
+    if (el('start').disabled) return navigate('options')
+    return el('start').click()
+  }
+  if (e.target.tagName !== 'BUTTON' || (e.target.closest('#savingsPanel') && !e.target.closest('#manual'))) return
   const id = e.target.id
   try {
     if (id === 'pair') {
@@ -142,11 +173,7 @@ document.onclick = async (e) => {
       el('advanced').open = false
       mode()
       await sleek.run('start', input())
-      return
-    }
-    if (id === 'hookInstall') {
-      await sleek.run('hookInstall', el('app').value)
-      el(id).textContent = 'Install command copied'
+      navigate('home')
       return
     }
     if (id === 'command') {
@@ -159,10 +186,17 @@ document.onclick = async (e) => {
       el('command').textContent = 'Command copied'
       return
     }
+    if (id === 'example' && !el('logs').value) {
+      el('logs').value = 'Weekly project update\n' +
+        'The design team is waiting for feedback on the new homepage.\n'.repeat(4) +
+        'Next review on Friday.'
+      return await checkText(true)
+    }
+    if (id === 'check') return await checkText()
     if (id === 'clear') {
+      el('logs').value = ''
       resetLog()
-      el('logs').value = el('result').value = el('saved').textContent = ''
-      el('result').hidden = true
+      el('logs').focus()
       return
     }
     if (id === 'filter') {
@@ -173,12 +207,14 @@ document.onclick = async (e) => {
     }
     if (id === 'share') return await share(true)
     const result = await sleek.run(id === 'start' && running ? 'stop' : id, input())
+    if (id === 'start') navigate('home')
     if (id === 'choose' && result) {
       ready = true
       pilot = false
       for (const item of ['protocol', 'routes', 'relay', 'command', ...services])
         el(item).disabled = false
       el('name').textContent = result
+      el('status').hidden = true
       mode()
       await share()
     }
@@ -189,6 +225,7 @@ document.onclick = async (e) => {
       await share()
     }
   } catch (err) {
+    el('status').hidden = false
     el('status').textContent = err.message.split('Error: ').pop()
   }
 }

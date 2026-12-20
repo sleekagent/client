@@ -10,6 +10,16 @@ Import your gateway and optionally a website route selection. The app holds gate
 
 Automatic mode asks the operating system for a TUN device and route changes. No local HTTP or SOCKS port is configured. This mode requires an appropriately authorized core and is experimental. It uses hostname metadata to select API connections. Encrypted hostnames or direct IP use can prevent matches. If TUN access is unavailable, choose manual relay mode. Never run the GUI as root.
 
+### Smart Token Savings
+
+Open **AI savings** in Sleek Agent Desktop. Choose **Turn on** beside an installed app, restart that app and review any approvals. In Codex, review both Sleek commands in `/hooks`. Pause an app with its switch or choose **Remove** before moving the desktop app. No account, VPN connection or separate Node installation is required for packaged desktop setup.
+
+Claude Code and Codex CLI can shorten repeated command output. The dashboard estimates the difference on shortened results with the bundled o200k_base tokenizer. It saves only cumulative counts per app in `~/.config/sleekagent/hooks/totals.sqlite`. Clear them in **About your savings**. Actual provider counts and costs vary.
+
+For Gemini CLI, Desktop uses the [native output limit](https://geminicli.com/docs/reference/configuration/) of 12,000 characters. Gemini may store full results in its temporary folder. Its savings are excluded from totals. Restart Gemini after each change. Removal preserves later edits to the limit. Existing CLI integrations keep their own settings.
+
+Use **Check notes or work updates** to preview and copy shorter notes or logs yourself. This preview is excluded from the totals. Run `npm run test:desktop` to exercise the UI in temporary profiles.
+
 ## Optional manual relay
 
 Select Manual HTTP / SOCKS relay in the GUI or use `node sleek.mjs start example.json --relay`. This switches TUN off and starts one loopback listener. Use one of these options in the agent environment. Do not set them system-wide.
@@ -93,7 +103,7 @@ This invokes an installed CLI by name on PATH without a shell. Extra arguments p
 | Cursor, VS Code with Copilot, Cline or Continue, Windsurf | Start the manual relay, select the editor in Sleek and use the proxy address in the editor’s HTTP proxy settings. Check extension traffic separately. |
 | Claude Desktop, Codex app, ChatGPT Desktop | Use the application’s approved network settings or Sleek automatic routing. The Codex app can review shared local Codex hooks. Claude Code privacy hooks apply only to the CLI. |
 
-Paste short diagnostic excerpts into Token Saver for automatic local cleanup and choose Copy result after review or pipe text into `sleek save`. The filter strips terminal colors and collapses adjacent duplicates, preserving common error lines. It reports bytes removed. It does not intercept agent traffic, estimate bills, persist originals or modify files. Keep your original output and review the result before sharing. The CLI expects bounded input and passes invalid UTF-8 and inputs over 4 MiB through unchanged.
+For command-line cleanup, pipe diagnostic text into `sleek save`. The filter strips terminal colors and collapses adjacent duplicates, preserving common error lines. It reports bytes removed. It does not intercept agent traffic, estimate bills, persist originals or modify files. Keep your original output and review the result before sharing. The CLI expects bounded input and passes invalid UTF-8 and inputs over 4 MiB through unchanged.
 
 ### Optional Token Saver hooks
 

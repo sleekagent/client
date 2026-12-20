@@ -13,6 +13,7 @@ import { connect } from 'node:net'
 import { clientList } from './agents.mjs'
 import { manageHooks, saverEnabled } from './hooks.mjs'
 import { compactBash } from './saver.mjs'
+import { recordSavings } from './savings.mjs'
 import { openPrivacy } from './privacy-server.mjs'
 import { once } from 'node:events'
 async function main() {
@@ -49,7 +50,7 @@ async function main() {
     }
     const privacy = redact ? await openPrivacy({
       display: process.stdout.isTTY || flags.has('--restore-output'),
-      compactBash: data => saverEnabled('claude') && compactBash(data),
+      compactBash: data => saverEnabled('claude') && compactBash(data, (before, after) => recordSavings('claude', before, after)),
     }) : null
     try {
       const plan = launchPlan(app, relay, process.env, { redact, args, socket: privacy?.path })

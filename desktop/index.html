@@ -1,8 +1,63 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'"><title>Sleek Agent</title><link rel="stylesheet" href="style.css"><body>
-<header><b><i>↗</i> Sleek Agent</b><small>DESKTOP BETA</small></header>
-<main><section><small>01 &nbsp; / &nbsp; THIS COMPUTER</small><h1>Connect your AI tools.</h1>
-<p id="status" role="status">Disconnected</p>
-<fieldset><p>Choose Pair desktop in your local account. Paste the two-minute code below to connect to the test gateway.</p>
+<header>
+  <b><svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#204aec"/><path fill="#fff" d="M16 9h20l-5 8H19l-3 5H6zm-3 18h12l3-5h10l-10 13H8z"/></svg>Sleek Agent</b>
+  <small>Beta</small>
+</header>
+<p id="status" role="status" hidden></p>
+<main>
+<div id="home">
+  <section class="scene">
+    <div class="landscape"><span>VPN STATUS</span><h1 id="state">Disconnected</h1></div>
+    <div class="quick">
+      <button id="power"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10M6.4 5.7a9 9 0 1 0 11.2 0"/></svg><span>Set up VPN</span></button>
+      <button class="shortcut" data-page="options"><span>Connection</span><b id="routeName">Choose a gateway</b></button>
+    </div>
+  </section>
+  <button class="shortcut summary" data-page="savings"><span class="coin">↘</span><span>Smart Token Savings<small id="brief">Choose your apps</small></span></button>
+</div>
+<div id="savings" hidden>
+<section id="savingsPanel" aria-labelledby="savingsTitle">
+  <div class="sky">
+    <h1 id="savingsTitle">Smart Token Savings</h1>
+    <strong id="total">—</strong>
+    <span>Estimated tokens saved</span>
+  </div>
+  <div class="content">
+    <div id="comparison" hidden>
+      <b id="rate"></b><span id="volume"></span>
+      <progress id="reduction" max="100" aria-label="Estimated reduction in shortened results"></progress>
+    </div>
+    <div id="manual">
+      <details>
+        <summary>Check notes or work updates</summary>
+        <p>Check text on this device. Previews don’t count toward your savings.</p>
+        <button class="link" id="example">Try a sample work update</button>
+        <textarea id="logs" aria-label="Your text" placeholder="Paste text without personal details" maxlength="150000" spellcheck="false" autocomplete="off"></textarea>
+        <div class="row"><button id="check" disabled>Check savings</button><button id="clear" class="link">Clear</button></div>
+        <p id="saved" role="status"></p>
+        <progress id="previewRate" hidden max="100" aria-label="Estimated token reduction for this text"></progress>
+        <textarea hidden readonly id="result" aria-label="Review the shorter text" spellcheck="false"></textarea>
+        <button hidden id="filter">Copy shorter text</button>
+      </details>
+    </div>
+    <div class="row"><h2>Save automatically</h2><button id="refresh" class="link">Refresh</button></div>
+    <p>Works with these coding apps, even with the VPN off.</p>
+    <div id="saverApps" aria-label="Supported apps"></div>
+    <p id="saverNotice" role="status"></p>
+    <details id="about">
+      <summary>About your savings</summary>
+      <p>Totals estimate tokens saved in results Sleek shortened on this computer. Gemini and text previews aren’t counted. Using fewer tokens can lower pay-as-you-go costs. Monthly plan prices stay the same.</p>
+      <p>Sleek keeps totals here, without saving your text. You can remove the setup before moving or deleting Sleek.</p>
+      <button id="resetTotals" hidden>Clear totals</button>
+    </details>
+  </div>
+</section>
+
+</div><div id="options" class="tools" hidden>
+<section class="content" id="connection">
+<h2>VPN connection</h2>
+
+<fieldset><p>Choose Pair desktop in your local account. Enter the code within two minutes to connect to the test gateway.</p>
 <div class="row"><input id="pairCode" aria-label="Pairing code" type="password" autocomplete="off" maxlength="24" placeholder="Desktop code"><button id="pair">Connect</button></div><details id="advanced"><summary>Use your own gateway</summary><div class="row"><strong>Private gateway</strong><button id="choose">Import gateway</button></div><p id="name">Select an AmneziaWG .conf or gateway JSON file.</p>
 <label>Protocol<select id="protocol"><option value="amneziawg">AmneziaWG</option><option value="reality">VLESS + REALITY</option><option value="vless">VLESS over TLS</option><option value="auto">Automatic fallback</option></select></label>
 <hr><div id="routing"><label>Route<select id="mode"><option value="agent">AI services only</option><option value="full">All traffic</option><option value="custom">Advanced · custom domains</option></select></label>
@@ -15,19 +70,17 @@
 <details><summary>Launch an agent</summary>
 <label>Application<select id="app"><option value="claude">Claude Code</option></select></label>
 <p id="clientHint"></p>
-<div id="saverOptions" hidden><p id="saverHint"></p><button id="hookInstall">Copy local install command</button>
-<p>To manage Token Saver from your account, use the setup code in AI savings instead.</p></div>
 <div id="redactOptions"><label>Check for personal data<input type="checkbox" id="redact" aria-describedby="redactHint"></label>
 <p id="redactHint">Masks emails, home folders and labeled time zones in supported text results. Restores known values in terminal replies and same-file edits. Matching prompts pause for review. Skips the Git snapshot and optional metrics. Other context can still identify you.</p></div>
 <p>Start routing first. For command-line apps, paste the command in a terminal with the Sleek CLI installed. Default rules cover only the Anthropic and OpenAI APIs. Add other exact hosts in Advanced. Verify your client’s proxy support.</p>
 <button id="command">Copy launch command</button></details>
-<details><summary>Token Saver</summary>
-<p>Paste a log to automatically shorten repeated lines. Review it before copying. Everything stays on this device.</p>
-<textarea id="logs" aria-label="Original log" placeholder="Paste a log excerpt" maxlength="150000" spellcheck="false"></textarea>
-<div class="row"><button id="filter">Copy shorter log</button><button id="clear">Clear</button></div>
-<p id="saved" role="status"></p><textarea hidden readonly id="result" aria-label="Filtered log" spellcheck="false"></textarea></details>
 </section>
-<aside><small>02 &nbsp; / &nbsp; OTHER DEVICES</small><h2>Take your rules with you.</h2><p>Scan to open a public rule file. Your private gateway stays on this computer.</p>
+<aside class="content"><details><summary>Share rules with other devices</summary><p>Scan to open a public rule file. Your private gateway stays on this computer.</p>
 <select id="device" aria-label="Other client"><option>Shadowrocket</option><option>Surge</option><option>sing-box</option><option>Mihomo</option><option>OpenWrt</option><option>OPNsense</option></select>
-<img id="qr" alt="QR code for selected public routing rules"><p id="help"></p><button id="share">Copy rule URL</button></aside></main>
-<script src="ui.js"></script></body></html>
+<img id="qr" alt="QR code for selected public routing rules"><p id="help"></p><button id="share">Copy rule URL</button></details></aside></div></main>
+<nav aria-label="Main">
+<button data-page="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg>VPN</button>
+<button data-page="savings"><svg viewBox="0 0 24 24"><path d="M4 4v16h17M8 14l4-5 4 3 5-7"/></svg>AI savings</button>
+<button data-page="options"><svg viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>Settings</button>
+</nav>
+<script src="ui.js"></script><script src="savings.js"></script></body></html>

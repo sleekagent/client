@@ -3,7 +3,7 @@ import { dirname, join, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { mkdirSync, readFileSync, writeFileSync, lstatSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, lstatSync, renameSync, rmSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { agents, savers } from './agents.mjs'
 
@@ -45,11 +45,25 @@ function store(path, value) {
   }
 }
 
-function definition(app) {
-  const script = fileURLToPath(new URL('./saver-hook.mjs', import.meta.url))
+export const hookScript = fileURLToPath(new URL('./saver-hook.mjs', import.meta.url))
+
+function hookCommand(app, script) {
   const paths = [process.execPath, script]
   if (paths.some(path => /["`$!%\r\n]/.test(path))) throw Error('Choose a simple installation path for Sleek and Node.')
   const handler = { type: 'command', command: paths.map(path => '"' + path + '"').join(' ') + ' ' + app, timeout: app === 'gemini' ? 5000 : 5 }
+  // The packaged executable supplies its own Node runtime even when Desktop is closed.
+  if (process.versions.electron) {
+    if (process.platform !== 'win32') handler.command = 'ELECTRON_RUN_AS_NODE=1 ' + handler.command
+    else if (app === 'claude') {
+      handler.shell = 'powershell'
+      handler.command = '$env:ELECTRON_RUN_AS_NODE="1"; & ' + handler.command
+    } else handler.command = 'set "ELECTRON_RUN_AS_NODE=1" && ' + handler.command
+  }
+  return handler
+}
+
+function definition(app) {
+  const handler = hookCommand(app, hookScript)
   return {
     SessionStart: { hooks: [handler] },
     [app === 'gemini' ? 'AfterTool' : 'PostToolUse']: {
@@ -71,6 +85,7 @@ function settings(app, state) {
   const matches = (key, group) => (hooks[key] ?? []).some(item => isDeepStrictEqual(item, group))
   return {
     path, groups, installed: entries.every(([key, group]) => matches(key, group)),
+    blocked: config.disableAllHooks === true || config.hooksConfig?.enabled === false,
     update(install) {
       for (const [key, group] of entries) {
         if (install) {
@@ -84,6 +99,71 @@ function settings(app, state) {
       else delete config.hooks
       store(path, config)
     },
+  }
+}
+
+// Gemini reports AfterTool replacements as failed commands. Desktop uses
+// Gemini's own long-output limit so successful tools stay successful.
+const limit = 12000
+function geminiSettings(state) {
+  const path = configPath('gemini')
+  const config = load(path) ?? {}
+  if ('tools' in config && (!config.tools || Array.isArray(config.tools) || typeof config.tools !== 'object'))
+    throw Error('Invalid Gemini settings.')
+  const current = config.tools?.truncateToolOutputThreshold
+  if (current !== undefined && !Number.isSafeInteger(current)) throw Error('Invalid output limit.')
+  const changed = !!state && current !== (state.enabled ? limit : state.previous)
+  return {
+    profile: existsSync(dirname(path)), native: true, configured: !!state,
+    enabled: !!state?.enabled && !changed, broken: changed,
+    limited: !state && current > 0 && current <= limit,
+    update(action) {
+      const file = stateFile('gemini')
+      if (action === 'status') return 'Gemini CLI · local output limit · ' + (changed ? 'changed' : this.enabled ? 'on' : 'off')
+      if (action === 'uninstall' && (changed || !state?.enabled)) {
+        rmSync(file)
+        return 'Gemini setup removed.'
+      }
+      if (changed || this.limited || (!state && action !== 'install')) throw Error('Check Gemini settings first.')
+      const next = state ?? { native: true, previous: current, hadTools: !!config.tools }
+      const enabled = action === 'install' || action === 'on'
+      if (enabled) (config.tools ??= {}).truncateToolOutputThreshold = limit
+      else if (next.previous !== undefined) (config.tools ??= {}).truncateToolOutputThreshold = next.previous
+      else if (config.tools) {
+        delete config.tools.truncateToolOutputThreshold
+        if (!next.hadTools && !Object.keys(config.tools).length) delete config.tools
+      }
+      if (action !== 'uninstall') store(file, { ...next, enabled })
+      try { store(path, config) }
+      catch (err) {
+        if (state) store(file, state)
+        else rmSync(file, { force: true })
+        throw err
+      }
+      if (action === 'uninstall') rmSync(file)
+      return 'Restart Gemini CLI to apply changes.'
+    },
+  }
+}
+
+// Project only the fields Desktop needs. Paths, credentials and other tools'
+// settings must never cross into the renderer.
+export function hookStatus(app) {
+  if (!savers.includes(app)) throw Error('Unknown app.')
+  const state = load(stateFile(app), true)
+  if (app === 'gemini' && (!state || state.native)) {
+    const { update, ...status } = geminiSettings(state)
+    return status
+  }
+  const config = settings(app, state)
+  const moved = state?.desktop && (!existsSync(state.desktop) || !existsSync(state.executable))
+  return {
+    profile: existsSync(dirname(config.path)),
+    configured: !!state,
+    linked: !!state?.origin,
+    blocked: config.blocked,
+    broken: !!state && (!config.installed || !!moved),
+    enabled: !!state && config.installed && !moved && !config.blocked && saverEnabled(app),
   }
 }
 
@@ -116,7 +196,7 @@ export async function syncSaver(app) {
 export function saverEnabled(app) {
   try {
     const state = load(stateFile(app), true)
-    return !!state && (state.origin ? load(runtimeFile(state), true)?.enabled === true : state.enabled === true)
+    return !!state && !state.native && (state.origin ? load(runtimeFile(state), true)?.enabled === true : state.enabled === true)
   } catch { return false }
 }
 
@@ -138,6 +218,10 @@ export async function manageHooks([action, app, flag, origin, ...rest]) {
   // Wait for the person at the terminal before reading or merging client settings.
   const code = origin ? await readCode() : null
   const old = load(file, true)
+  if (app === 'gemini' && (old?.native || (!old && process.versions.electron))) {
+    if (origin) throw Error('Remove the desktop limit before linking Gemini CLI.')
+    return geminiSettings(old).update(action)
+  }
   const config = settings(app, old)
   const name = agents[app] + ' Token Saver'
   if (action === 'status') {
@@ -148,6 +232,10 @@ export async function manageHooks([action, app, flag, origin, ...rest]) {
   if (action === 'install') {
     if (old?.origin && origin) throw Error('Uninstall before changing linked accounts.')
     const state = old ? { ...old } : { id:randomUUID(), enabled:true, path:config.path, groups:config.groups }
+    if (!old && process.versions.electron) {
+      state.desktop = hookScript
+      state.executable = process.execPath
+    }
     const before = load(config.path)
     if (!config.installed) config.update(true)
     const installed = load(config.path)
@@ -179,7 +267,7 @@ export async function manageHooks([action, app, flag, origin, ...rest]) {
   }
   if (!old) throw Error('Token Saver is not installed for this client.')
   if (action === 'uninstall') {
-    config.update(false)
+    if (existsSync(config.path)) config.update(false)
     rmSync(file)
     rmSync(runtimeFile(old), { force:true })
     if (old.origin) {

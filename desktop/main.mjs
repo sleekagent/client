@@ -4,7 +4,9 @@ import { pair, pilotConfig, probe } from './pilot.mjs'
 let pilot = false
 let starting = false,
   quitting = false
-import { agents, guides, savers } from '../agents.mjs'
+import { agents, guides } from '../agents.mjs'
+import { savingsDashboard, updateSavings } from './savings.mjs'
+import { measure } from '../savings.mjs'
 import { compact, launchPlan } from '../tools.mjs'
 import { app, BrowserWindow, dialog, ipcMain, clipboard } from 'electron'
 import { spawn } from 'node:child_process'
@@ -41,11 +43,11 @@ function stop() {
 }
 async function handle(e, op, input) {
   if (e.senderFrame !== win.webContents.mainFrame) throw Error('Invalid sender')
-  if (op === 'clients') return { agents, guides, savers }
-  if (op === 'hookInstall') {
-    if (!savers.includes(input)) throw Error('Token Saver is unavailable for this client.')
-    return clipboard.writeText('sleek hooks install ' + input)
+  if (op === 'clients') return { agents, guides }
+  if (op === 'savings') {
+    return savingsDashboard()
   }
+  if (op === 'change-savings') return updateSavings(input)
   if (op === 'command') {
     const redact = input.redact === true
     const plan = launchPlan(input.app, input.relay, {}, { redact })
@@ -57,7 +59,8 @@ async function handle(e, op, input) {
       throw Error('Paste up to 150,000 characters.')
     if (op === 'copy-log') return clipboard.writeText(input)
     const text = compact(input)
-    return { text, saved: Buffer.byteLength(input) - Buffer.byteLength(text) }
+    const counts = measure(input, text)
+    return counts ? { text, ...counts } : { saved: 0 }
   }
   if (op === 'stop') return stop()
   if (op === 'share') {
@@ -258,10 +261,10 @@ async function handle(e, op, input) {
 }
 app.whenReady().then(async () => {
   win = new BrowserWindow({
-    width: 960,
-    height: 740,
-    minWidth: 760,
-    minHeight: 660,
+    width: 390,
+    height: 518,
+    minWidth: 340,
+    minHeight: 440,
     backgroundColor: '#f4f6fc',
     webPreferences: {
       preload: join(dir, 'preload.cjs'),
