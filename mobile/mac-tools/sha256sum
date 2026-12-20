@@ -1,0 +1,3 @@
+#!/bin/sh
+# macOS sha256sum expects a file argument for -c. The upstream build uses stdin.
+exec /usr/bin/shasum -a 256 "$@"

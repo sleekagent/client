@@ -1,0 +1,13 @@
+vendor/
+**/build/
+*.conf
+*.mobileprovision
+*.p12
+*.keystore
+*.jks
+*.ipa
+*.apk
+*.aab
+*.xcuserstate
+ios/*.xcodeproj/
+**/.gradle/
